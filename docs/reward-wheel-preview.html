@@ -5,144 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ChessBlitz reward wheel preview</title>
   <style>
-    @font-face {
-      font-family: Nunito;
-      src: url("../frontend-expo/assets/fonts/Nunito.ttf") format("truetype");
-      font-weight: 200 1000;
-      font-display: swap;
-    }
-    * { box-sizing: border-box; }
-    body {
-      min-height: 100svh; margin: 0; display: grid; place-content: center; padding: 20px 12px;
-      background: #16171d; color: #fff; font-family: Nunito, ui-rounded, system-ui, sans-serif;
-    }
-    main {
-      width: min(420px, calc(100vw - 24px)); padding: 24px 18px 12px; text-align: center;
-      border: 1px solid #49495e; border-radius: 26px;
-      background: radial-gradient(ellipse at 50% 37%, #44415e 0, #2b2b38 53%, #25262e 82%);
-    }
-    h1 { margin: 0; font-weight: 950; font-size: clamp(26px, 7vw, 34px); line-height: 1.15; }
-    header p { margin: 5px 0 0; font-size: 16px; font-weight: 700; color: #d0cddd; }
-    .machine { position: relative; margin: 22px auto 8px; width: min(100%, 330px); aspect-ratio: 1; }
-    .case { position: absolute; inset: 3%; border-radius: 50%;
-      background: linear-gradient(125deg, #fff2c2 2%, #c9924b 24%, #fbe595 44%, #b57d3f 72%, #f2d595 90%);
-      box-shadow: 0 6px 0 #82532e, 0 10px 0 #20212a, 0 15px 16px #15151d99;
-    }
-    canvas { position: absolute; inset: 5.3%; width: 89.4%; height: 89.4%; border-radius: 50%; }
-    .hub {
-      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      width: 22%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
-      border: 3px solid #e7cb8c; background: radial-gradient(circle at 35% 25%, #4c506a, #242632 72%);
-      box-shadow: 0 3px 1px #120d1f, inset 0 0 0 3px #282936;
-    }
-    .bolt { width: 44%; height: 59%; background: linear-gradient(150deg, #fff3ac, #eeb65c);
-      clip-path: polygon(54% 0, 91% 0, 61% 40%, 90% 40%, 24% 100%, 40% 55%, 13% 55%); }
-    .pointer { position: absolute; left: 50%; top: 0; width: 9%; height: 13%;
-      transform: translateX(-50%); filter: drop-shadow(0 3px 2px #201a2b); }
-    .pointer::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, #faf5e5, #ffdf9c);
-      clip-path: polygon(0 8%, 17% 0, 83% 0, 100% 8%, 52% 100%); }
-    .pointer::after { content: ""; position: absolute; left: 37%; top: 14%; width: 26%; aspect-ratio: 1;
-      border-radius: 50%; background: #806447; box-shadow: inset 0 1px 2px #443222; }
-    #result { min-height: 94px; display: grid; align-content: center; }
-    #result h2 { margin: 0; font-size: 25px; font-weight: 950; }
-    #result p { margin: 3px 0 0; color: #dbd8e7; font-size: 15px; font-weight: 700; }
-    button { display: block; margin: 12px auto 0; border: 1px solid #646475; border-radius: 20px;
-      padding: 7px 17px; color: #e4e0f0; background: #292a34; font: 800 14px Nunito, system-ui, sans-serif; cursor: pointer; }
-    button:disabled { opacity: .45; cursor: default; }
-    button:focus-visible { outline: 3px solid #f7d988; outline-offset: 3px; }
+    body { margin: 0; background: #25262e; display: grid; justify-items: center; }
+    video { display: block; width: min(100vw, 360px); height: auto; }
   </style>
 </head>
 <body>
-  <main>
-    <header><h1>Board complete</h1><p>9 of 9 puzzles solved</p></header>
-    <div class="machine" role="img" aria-label="A spinning prize wheel covered in question marks">
-      <div class="case"></div><canvas width="960" height="960"></canvas>
-      <div class="hub"><span class="bolt"></span></div><div class="pointer"></div>
-    </div>
-    <div id="result" role="status" aria-live="polite" aria-atomic="true">
-      <h2>Spinning…</h2><p></p>
-    </div>
-  </main>
-  <button id="replay" disabled>Replay preview</button>
+  <video controls muted playsinline width="360" height="540"
+    aria-label="Practice spin from the Puzzles tab. The wheel lands, confetti appears, and a sample rating boost is revealed.">
+    <source src="reward-wheel-preview.webm" type="video/webm">
+    <a href="reward-wheel-preview.webm">Play the reward wheel recording</a>
+  </video>
   <script>
-    const disk = document.querySelector('canvas');
-    const pen = disk.getContext('2d');
-    const replay = document.querySelector('#replay');
-    const title = document.querySelector('#result h2');
-    const detail = document.querySelector('#result p');
-    const spaces = 12;
-    const fullTurn = Math.PI * 2;
-    let spinInProgress = false;
-
-    function circle(x, y, radius, fill) {
-      pen.beginPath();
-      pen.arc(x, y, radius, 0, fullTurn);
-      pen.fillStyle = fill;
-      pen.fill();
+    const recording = document.querySelector('video');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      recording.play().catch(() => {});
     }
-
-    function paintWheel() {
-      const radius = disk.width / 2;
-      pen.setTransform(radius, 0, 0, radius, radius, radius);
-      const face = pen.createRadialGradient(0, 0, 0, 0, 0, 1);
-      face.addColorStop(0, '#3a364d');
-      face.addColorStop(.46, '#65546f');
-      face.addColorStop(.93, '#424154');
-      face.addColorStop(1, '#292a37');
-      circle(0, 0, 1, face);
-      pen.lineWidth = .006;
-      for (const ring of [.945, .905, .53, .49]) {
-        pen.beginPath(); pen.arc(0, 0, ring, 0, fullTurn);
-        pen.strokeStyle = '#b6a88c'; pen.stroke();
-      }
-      for (let i = 0; i < spaces; i++) {
-        const angle = i * fullTurn / spaces - Math.PI / 2;
-        pen.save();
-        pen.translate(.72 * Math.cos(angle), .72 * Math.sin(angle));
-        pen.rotate(angle + Math.PI / 2 + (Math.random() - .5) * .42);
-        circle(0, .012, .137, '#252532');
-        circle(0, 0, .135, '#b7a5c4');
-        circle(0, 0, .126, '#554d68');
-        pen.fillStyle = '#fff1ce';
-        pen.textAlign = 'center'; pen.textBaseline = 'middle';
-        pen.font = '900 ' + (102 + Math.floor(Math.random() * 14)) + 'px Nunito, sans-serif';
-        pen.scale(1 / 480, 1 / 480);
-        pen.fillText('?', 0, 5);
-        pen.restore();
-        const pin = angle + Math.PI / spaces;
-        const px = .928 * Math.cos(pin), py = .928 * Math.sin(pin);
-        circle(px, py, .022, '#584a48');
-        circle(px, py - .004, .016, '#f2dbad');
-      }
-    }
-
-    async function spin() {
-      if (spinInProgress) return;
-      spinInProgress = true;
-      replay.disabled = true;
-      title.textContent = 'Spinning…';
-      detail.textContent = '';
-      paintWheel();
-      // Only the appearance and landing position are random. This review example
-      // always reveals the same saved prize, just as replaying a board receipt would.
-      const stop = Math.floor(Math.random() * spaces);
-      const degrees = 360 * 5 + stop * 360 / spaces;
-      const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 3600;
-      const movement = disk.animate(
-        [{ transform: 'rotate(0deg)' }, { transform: 'rotate(' + degrees + 'deg)' }],
-        { duration, easing: 'cubic-bezier(.13,.58,.17,1)', fill: 'forwards' }
-      );
-      await movement.finished;
-      disk.style.transform = 'rotate(' + degrees + 'deg)';
-      movement.cancel();
-      title.textContent = '2× Rating Boost';
-      detail.textContent = 'Your next positive rating gain is doubled.';
-      replay.disabled = false;
-      spinInProgress = false;
-    }
-
-    replay.addEventListener('click', spin);
-    document.fonts.ready.then(spin);
   </script>
 </body>
 </html>

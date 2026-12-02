@@ -1,7 +1,7 @@
 import { getApiUrl } from '@/constants/urls';
 import { supabase } from '@/api/SupabaseClient';
 
-// Existing claim screen uses this amount until the draw design is approved.
+// Fixed payout for boards issued before the reward wheel became available.
 export const BOARD_REWARD = 1000;
 
 export type BoardPrize =

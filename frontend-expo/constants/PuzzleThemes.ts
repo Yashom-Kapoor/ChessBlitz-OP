@@ -1,3 +1,5 @@
+export const RATED_BOARD_COLOR = '#4C6EF5';
+
 // Keys match the existing Lichess tags and Ratings columns.
 export const PUZZLE_THEMES = [
   { title: 'Fork', key: 'fork', color: '#FF6B4A', description: 'Attack two or more pieces with a single move.' },

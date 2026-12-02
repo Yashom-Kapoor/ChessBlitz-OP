@@ -82,10 +82,10 @@ since Monday at 00:00 UTC. Only classmates with an attempt in that window appear
 
 ## Rated board rewards
 
-Apply the migrations through `20261202000300_private_wheel_odds.sql` in timestamp order.
-After the approved wheel screen ships, enable new boards with
-`update puzzle_rewards.settings set draws_enabled = true where singleton;`.
-Boards already issued with a fixed offer retain their 1,000-Blitz payout.
+Apply the migrations through `20261202000400_enable_reward_wheel.sql` in timestamp order.
+New rated boards award a spin after the ninth solve. Boards already issued with a fixed offer
+retain their 1,000 Blitz payout. In a development build, open Puzzles and tap **Preview reward wheel**
+to try a practice spin without changing your account.
 
 | Request | Behavior |
 |---|---|

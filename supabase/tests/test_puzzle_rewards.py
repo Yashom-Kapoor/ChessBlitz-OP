@@ -112,6 +112,14 @@ class RewardTests(unittest.TestCase):
             )
         )
 
+    def test_wheel_rollout_enables_new_boards_and_keeps_an_existing_offer(self):
+        rollout = MIGRATIONS / "20261202000400_enable_reward_wheel.sql"
+        self.sql(rollout.read_text())
+        self.assertTrue(self.board()["useDraw"])
+        restored = self.call("public.open_rated_board()", BOB)
+        self.assertFalse(restored["useDraw"])
+        self.assertEqual(restored["id"], self.previous_board["id"])
+
     def test_wheel_odds_and_permanent_unlocks(self):
         self.enable()
         seeds = self.seeds()
