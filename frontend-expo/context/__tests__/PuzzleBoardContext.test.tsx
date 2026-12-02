@@ -10,7 +10,7 @@ let context: NonNullable<ReturnType<typeof usePuzzleBoard>>;
 function Consumer() { context = usePuzzleBoard()!; return null; }
 const render = (key = 'alice') => <PuzzleBoardProvider key={key} userId={key}><Consumer /></PuzzleBoardProvider>;
 const first: RatedBoard = { id: 'server-id', themes: ['pin'], useDraw: true, completedIds: [],
-  prize: null, boostsRemaining: 0, focusRequired: false, drawOdds: {},
+  prize: null, boostsRemaining: 0, focusRequired: false,
   puzzleIds: Array.from({ length: 9 }, (_, i) => 'p'+i), pieceThemes: Array(9).fill('pin') };
 beforeEach(async () => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

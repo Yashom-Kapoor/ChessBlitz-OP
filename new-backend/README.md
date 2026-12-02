@@ -82,20 +82,19 @@ since Monday at 00:00 UTC. Only classmates with an attempt in that window appear
 
 ## Rated board rewards
 
-Apply the migrations through `20261202000200_instant_board_wheel.sql` in timestamp order.
+Apply the migrations through `20261202000300_private_wheel_odds.sql` in timestamp order.
 After the approved wheel screen ships, enable new boards with
 `update puzzle_rewards.settings set draws_enabled = true where singleton;`.
 Boards already issued with a fixed offer retain their 1,000-Blitz payout.
 
 | Request | Behavior |
 |---|---|
-| `POST /puzzles/board` | Resume the saved board, or return its pending wheel result. Includes nine puzzle IDs, solved IDs, themes, remaining automatic boosts and wheel odds. |
+| `POST /puzzles/board` | Resume the saved board, or return its pending wheel result. Includes nine puzzle IDs, solved IDs, themes and remaining automatic boosts. |
 | `POST /puzzles/completed` | Send the assigned `board_id`. The ninth distinct solve settles the spin and records the prize in the same transaction. The response includes the updated board. Replays return the saved attempt. |
 | `POST /puzzles/board-reward` | Claim a legacy fixed payout or read an existing wheel receipt by board ID. |
 | `POST /puzzles/board/continue` | Send `{"board_id":"<uuid>"}` after the reveal. When `focusRequired` is true, also send a tactic such as `"theme":"fork"`. The server saves the complete next board atomically. A retried request resumes the committed board. |
 
-The wheel gives Blitz (54%), an automatically armed 2× boost (25%), Theme Focus (20%),
-or a permanent cosmetic board theme (1%). A boost applies once to the next positive rated-board
+The server selects Blitz, an automatically armed 2× boost, Theme Focus or a permanent cosmetic board theme. A boost applies once to the next positive rated-board
 gain. Additional boosts cover successive eligible solves. A focus spin resumes at the tactic
 choice until nine matching puzzles can be issued. All wheel, board and boost state belongs to the
 authenticated account in PostgreSQL. The app can recover it on a fresh install.

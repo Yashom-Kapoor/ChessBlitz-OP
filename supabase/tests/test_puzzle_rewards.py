@@ -11,6 +11,7 @@ from test_leaderboard_sync import ALICE, BOB
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 REWARDS = MIGRATIONS / "20261202000100_puzzle_reward_inventory.sql"
 WHEEL = MIGRATIONS / "20261202000200_instant_board_wheel.sql"
+PRIVATE_ODDS = MIGRATIONS / "20261202000300_private_wheel_odds.sql"
 
 
 class RewardTests(unittest.TestCase):
@@ -56,6 +57,7 @@ class RewardTests(unittest.TestCase):
         )
         self.sql(f"update puzzle_rewards.inventory set boosts=2 where player='{BOB}'")
         self.sql(WHEEL.read_text())
+        self.sql(PRIVATE_ODDS.read_text())
 
     def call(self, expr, user=ALICE, prefix=""):
         output = self.sql(
@@ -114,10 +116,16 @@ class RewardTests(unittest.TestCase):
         self.enable()
         seeds = self.seeds()
         board = self.board()
-        self.assertEqual(
-            board["drawOdds"], {"blitz": 54, "rating_boost": 25, "theme_focus": 20, "board_theme": 1}
+        self.assertNotIn("drawOdds", board)
+        with self.assertRaisesRegex(AssertionError, "permission denied"):
+            self.call("puzzle_rewards.prize_pool()")
+        private_odds = json.loads(
+            self.sql(
+                "select json_object_agg(kind, upper(rolls) - lower(rolls)) from puzzle_rewards.prize_pool()"
+            )
         )
-        self.assertEqual(set(seeds), set(board["drawOdds"]))
+        self.assertEqual(private_odds, {"blitz": 54, "rating_boost": 25, "theme_focus": 20, "board_theme": 1})
+        self.assertEqual(set(seeds), set(private_odds))
         splits = self.sql(
             "select count(*),count(distinct r) from generate_series(0,99) r join puzzle_rewards.prize_pool() on r <@ rolls"
         )
@@ -261,6 +269,7 @@ class RewardTests(unittest.TestCase):
         self.assertEqual(b["completedIds"], ["p1"])
         self.assertEqual(self.board(), b)
         self.sql(WHEEL.read_text())
+        self.sql(PRIVATE_ODDS.read_text())
         self.assertEqual(self.board(), b)
         with self.assertRaisesRegex(AssertionError, "permission denied"):
             self.sql("set role authenticated; select * from puzzle_rewards.inventory")

@@ -15,7 +15,6 @@ export type RatedBoard = {
   prize: BoardPrize | null;
   boostsRemaining: number;
   focusRequired: boolean;
-  drawOdds: Record<string, number>;
   puzzleIds: string[];
   pieceThemes: string[];
   completedIds: string[];

@@ -24,7 +24,7 @@ const PuzzleBoardContext = createContext<BoardContext | null>(null);
 export const boardStorageKey = (userId: string) => `ratedBoard:v1:${userId}`;
 const loading: PuzzleBoard = {
   status: 'loading', id: '', themes: [], pieceThemes: [], puzzleIds: [], completedIds: [], useDraw: false,
-  prize: null, boostsRemaining: 0, focusRequired: false, drawOdds: {},
+  prize: null, boostsRemaining: 0, focusRequired: false,
 };
 
 async function readLegacyBoard(key: string) {
