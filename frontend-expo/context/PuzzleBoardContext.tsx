@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchRandomPuzzleSet } from '@/api/RandomPuzzleSet';
+import { fetchPuzzle } from '@/api/GetPuzzle';
+import { firstUnlockedTheme } from '@/constants/PuzzleThemes';
 import { claimBoardReward } from '@/api/BoardReward';
 import { useUnlockedThemes } from '@/hooks/useUnlockedThemes';
 
@@ -11,6 +13,8 @@ export type PuzzleBoard = {
   /** The unlocked themes this board was drawn from. New unlocks apply from the next board. */
   themes: readonly string[];
   puzzleIds: string[];
+  /** Theme keys in board order. Older saved boards only stored IDs. */
+  pieceThemes: string[];
   completedIds: string[];
   excludedIds: string[];
   /** Set once the reward for finishing this board has been paid; the next board is then drawn. */
@@ -46,11 +50,26 @@ function parseSavedBoard(raw: string | null): PuzzleBoard | null {
     if (saved.claimed === true) return null;
     return {
       id: saved.id, status: 'ready', themes: saved.themes, puzzleIds: saved.puzzleIds,
+      pieceThemes: isStringArray(saved.pieceThemes) && saved.pieceThemes.length === BOARD_SIZE ? saved.pieceThemes : [],
       completedIds: saved.completedIds, excludedIds: saved.excludedIds,
     };
   } catch {
     return null;
   }
+}
+
+// Older boards stored only IDs. Look up the missing colors without delaying play or redrawing the board.
+async function restorePieceThemes(board: PuzzleBoard): Promise<string[]> {
+  return Promise.all(board.puzzleIds.map(async (id, index) => {
+    const theme = board.pieceThemes[index];
+    if (theme || board.completedIds.includes(id)) return theme ?? '';
+    try {
+      const puzzle = await fetchPuzzle(id);
+      return firstUnlockedTheme(puzzle.themes, board.themes) ?? '';
+    } catch {
+      return '';
+    }
+  }));
 }
 
 // A ready board is saved on this device per account, so checkmarks survive an app restart.
@@ -71,8 +90,8 @@ export function PuzzleBoardProvider({ userId = null, children }: { userId?: stri
     current.current = next;
     setBoard(next);
     if (storageKey && next.status === 'ready') {
-      const { id, themes, puzzleIds, completedIds, excludedIds, claimed } = next;
-      AsyncStorage.setItem(storageKey, JSON.stringify({ id, themes, puzzleIds, completedIds, excludedIds, claimed }))
+      const { id, themes, puzzleIds, pieceThemes, completedIds, excludedIds, claimed } = next;
+      AsyncStorage.setItem(storageKey, JSON.stringify({ id, themes, puzzleIds, pieceThemes, completedIds, excludedIds, claimed }))
         .catch(error => console.warn('Could not save the puzzle board:', error));
     }
   }, [storageKey]);
@@ -82,7 +101,14 @@ export function PuzzleBoardProvider({ userId = null, children }: { userId?: stri
     if (!hydration.current) {
       const read = storageKey ? AsyncStorage.getItem(storageKey).then(parseSavedBoard, () => null) : Promise.resolve(null);
       hydration.current = read.then(saved => {
-        if (saved && mounted.current && !current.current) publish(saved);
+        if (!saved || !mounted.current || current.current) return;
+        publish(saved);
+        if (saved.puzzleIds.some((id, i) => !saved.pieceThemes[i] && !saved.completedIds.includes(id))) {
+          void restorePieceThemes(saved).then(pieceThemes => {
+            const active = current.current;
+            if (mounted.current && active?.id === saved.id) publish({ ...active, pieceThemes });
+          });
+        }
       });
     }
     return hydration.current;
@@ -91,11 +117,12 @@ export function PuzzleBoardProvider({ userId = null, children }: { userId?: stri
   const load = useCallback((themes: readonly string[], excludedIds: string[] = []) => {
     if (!mounted.current) return;
     const pending: PuzzleBoard = {
-      id: `${Date.now()}-${++nextBoardId}`, status: 'loading', themes, puzzleIds: [], completedIds: [], excludedIds,
+      id: `${Date.now()}-${++nextBoardId}`, status: 'loading', themes, puzzleIds: [], pieceThemes: [], completedIds: [], excludedIds,
     };
     publish(pending);
-    void fetchRandomPuzzleSet(themes, excludedIds).then(puzzleIds => {
-      if (mounted.current && current.current === pending) publish({ ...pending, status: 'ready', puzzleIds });
+    void fetchRandomPuzzleSet(themes, excludedIds).then(puzzles => {
+      if (mounted.current && current.current === pending) publish({ ...pending, status: 'ready',
+        puzzleIds: puzzles.map(puzzle => puzzle.id), pieceThemes: puzzles.map(puzzle => puzzle.theme) });
     }).catch(error => {
       if (mounted.current && current.current === pending) {
         publish({ ...pending, status: 'error', error: error instanceof Error ? error.message : 'Could not load puzzles. Please try again.' });

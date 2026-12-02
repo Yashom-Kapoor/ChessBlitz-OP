@@ -14,6 +14,10 @@ export const PUZZLE_THEMES = [
 
 export type PuzzleTheme = (typeof PUZZLE_THEMES)[number];
 
+export function firstUnlockedTheme(tags: unknown, unlocked: readonly string[]): string | undefined {
+  return typeof tags === 'string' ? tags.split(/\s+/).find(tag => unlocked.includes(tag)) : undefined;
+}
+
 export const PUZZLE_THEME_TEXT_COLOR = '#FFFFFF';
 
 /**

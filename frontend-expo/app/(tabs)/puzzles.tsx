@@ -20,7 +20,7 @@ import GlobalStyle from '@/context/GlobalStyle';
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { isCompletionPending, waitForPendingCompletion } from '@/utils/pendingCompletion';
 
-/** Accent for the Rated Puzzles board and its buttons. Must be #RRGGBB (the grid tints it). */
+/** Accent for board actions and pieces whose theme is still loading. */
 export const RATED_BOARD_COLOR = '#4C6EF5';
 
 // Copy is a first pass; the wording is still being worked out.
@@ -97,7 +97,7 @@ export default function PuzzlesScreen() {
               {board?.status === 'ready' ? (
                 <>
                   <ThemePuzzleGrid color={RATED_BOARD_COLOR} title="Rated" puzzleIds={board.puzzleIds}
-                    completedIds={board.completedIds}
+                    pieceThemes={board.pieceThemes} completedIds={board.completedIds}
                     onSelect={puzzleId => router.push({ pathname: '/puzzles/demo_puzzle',
                       params: { puzzle: puzzleId, boardSession: board.id } })} />
                   <Text accessibilityLiveRegion="polite" style={[localStyles.progress, {

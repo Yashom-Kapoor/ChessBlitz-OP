@@ -1,5 +1,6 @@
 import GlassBlurView from '@/components/GlassBlurView';
 import Avatar from '@/components/Avatar';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import ClassroomMembership from '@/components/profile/ClassroomMembership';
 import LeaderboardName from '@/components/profile/LeaderboardName';
 import { chooseProfilePhoto } from '@/utils/profilePhoto';
@@ -182,8 +183,20 @@ export default function ProfileScreen() {
     },
     avatarContainer: {
       alignItems: 'center',
-      gap: 10,
       marginBottom: isTablet ? 30 : 15,
+    },
+    photoBadge: {
+      position: 'absolute',
+      right: isTablet ? 14 : 12,
+      bottom: isTablet ? 14 : 12,
+      width: isTablet ? 30 : 26,
+      height: isTablet ? 30 : 26,
+      borderRadius: 15,
+      backgroundColor: theme.primaryButton,
+      borderColor: theme.primaryText,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     editButton: {
       paddingHorizontal: isTablet ? 28 : 22,
@@ -311,10 +324,10 @@ export default function ProfileScreen() {
               accessibilityLabel="Change profile photo"
               accessibilityState={{ disabled: uploadingPhoto || !userData.userId, busy: uploadingPhoto }}>
               <Avatar name={userData.name} uri={userData.avatarUrl} size={isTablet ? 120 : 100} />
-              {uploadingPhoto && <ActivityIndicator color={theme.primaryText} />}
-              <Text style={[styles.b, { color: theme.primaryText }]}>
-                {uploadingPhoto ? 'Updating photo…' : 'Change photo'}
-              </Text>
+              <View pointerEvents="none" style={localStyles.photoBadge}>
+                {uploadingPhoto ? <ActivityIndicator size="small" color={theme.primaryText} /> :
+                  <MaterialCommunityIcons name="pencil" size={isTablet ? 18 : 16} color={theme.primaryText} />}
+              </View>
             </TouchableOpacity>
             <TouchableOpacity
               style={localStyles.editButton}
@@ -360,6 +373,13 @@ export default function ProfileScreen() {
             </View>
 
             <View style={localStyles.infoRow}>
+              <Text style={[localStyles.icon, { alignSelf: 'flex-start' }]}>🏅</Text>
+              <View style={localStyles.infoContent}>
+                <LeaderboardName key={authUserId ?? 'signed-out'} isTablet={isTablet} />
+              </View>
+            </View>
+
+            <View style={localStyles.infoRow}>
               <Text style={localStyles.icon}>📧</Text>
               <View style={localStyles.infoContent}>
                 <Text style={[styles.h6, { color: `${theme.primaryText}60` }]}>Email</Text>
@@ -398,10 +418,6 @@ export default function ProfileScreen() {
               <Text style={[styles.h6, { color: `${theme.primaryText}60` }]}>Member Since</Text>
               <Text style={[styles.h5, localStyles.infoValue]}>{userData.joinDate}</Text>
             </View>
-          </InfoBox>
-
-          <InfoBox style={localStyles.generalInfoBox} theme={theme} isTablet={isTablet}>
-            <LeaderboardName key={authUserId ?? 'signed-out'} isTablet={isTablet} />
           </InfoBox>
 
           {/* Notifications Box */}

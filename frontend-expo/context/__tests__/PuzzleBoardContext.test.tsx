@@ -3,11 +3,13 @@ import { create, ReactTestRenderer } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { boardStorageKey, PuzzleBoardProvider, usePuzzleBoard } from '../PuzzleBoardContext';
 import { fetchRandomPuzzleSet } from '@/api/RandomPuzzleSet';
+import { fetchPuzzle } from '@/api/GetPuzzle';
 import { claimBoardReward } from '@/api/BoardReward';
 import { useUnlockedThemes } from '@/hooks/useUnlockedThemes';
 import { DEFAULT_UNLOCKED_THEMES } from '@/constants/PuzzleThemes';
 
 jest.mock('@/api/RandomPuzzleSet', () => ({ fetchRandomPuzzleSet: jest.fn() }));
+jest.mock('@/api/GetPuzzle', () => ({ fetchPuzzle: jest.fn() }));
 jest.mock('@/api/BoardReward', () => ({ claimBoardReward: jest.fn() }));
 jest.mock('@/hooks/useUnlockedThemes', () => ({ useUnlockedThemes: jest.fn() }));
 let root: ReactTestRenderer;
@@ -15,14 +17,17 @@ let context: NonNullable<ReturnType<typeof usePuzzleBoard>>;
 function Consumer() { context = usePuzzleBoard()!; return null; }
 const render = (key = 'alice', visible = true) => <PuzzleBoardProvider key={key} userId={key}>{visible && <Consumer />}</PuzzleBoardProvider>;
 let draw = 0;
-const ids = () => { draw += 1; return Array.from({ length: 9 }, (_, i) => `draw${draw}-${i}`); };
+function drawPuzzles() {
+  draw += 1;
+  return Array.from({ length: 9 }, (_, i) => ({ id: `draw${draw}-${i}`, theme: i % 2 ? 'pin' : 'fork' }));
+}
 beforeEach(async () => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   jest.clearAllMocks();
   await AsyncStorage.clear();
   draw = 0;
   (useUnlockedThemes as jest.Mock).mockReturnValue(DEFAULT_UNLOCKED_THEMES);
-  (fetchRandomPuzzleSet as jest.Mock).mockImplementation(async () => ids());
+  (fetchRandomPuzzleSet as jest.Mock).mockImplementation(async () => drawPuzzles());
   (claimBoardReward as jest.Mock).mockResolvedValue(1000);
   await act(async () => { root = create(render()); });
 });
@@ -80,13 +85,13 @@ test('completion must belong to the current board and claiming waits for all nin
 });
 
 test('account changes discard the board and ignore requests and completions from the old account', async () => {
-  let finish!: (ids: string[]) => void;
+  let finish!: (puzzles: ReturnType<typeof drawPuzzles>) => void;
   (fetchRandomPuzzleSet as jest.Mock).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
   await act(async () => { context.ensure(); });
   const previous = context;
   await act(async () => { root.update(render('bob')); });
   expect(context.board).toBeNull();
-  await act(async () => { finish(['old-0', 'old-1', 'old-2', 'old-3', 'old-4', 'old-5', 'old-6', 'old-7', 'old-8']); });
+  await act(async () => { finish(drawPuzzles()); });
   expect(context.board).toBeNull();
   expect(previous.complete(previous.board!.id, 'old-0')).toBe(false);
   await act(async () => { context.ensure(); });
@@ -104,10 +109,29 @@ test('checkmarks survive an app restart without drawing a new board', async () =
   await act(async () => { context.complete(board.id, board.puzzleIds[0]); context.complete(board.id, board.puzzleIds[4]); });
   await remount();
   expect(context.board).toMatchObject({ id: board.id, status: 'ready', puzzleIds: board.puzzleIds,
-    completedIds: [board.puzzleIds[0], board.puzzleIds[4]] });
+    pieceThemes: board.pieceThemes, completedIds: [board.puzzleIds[0], board.puzzleIds[4]] });
+  expect(fetchPuzzle).not.toHaveBeenCalled();
   await act(async () => { context.ensure(); });
   expect(fetchRandomPuzzleSet).toHaveBeenCalledTimes(1);
   await act(async () => { expect(context.complete(board.id, board.puzzleIds[1])).toBe(true); });
+});
+
+test('restores colors on an older board without losing solves made during the lookup', async () => {
+  const puzzleIds = Array.from({ length: 9 }, (_, i) => `legacy-${i}`);
+  await AsyncStorage.setItem(boardStorageKey('alice'), JSON.stringify({
+    id: 'legacy', themes: ['fork', 'pin'], puzzleIds, completedIds: [puzzleIds[0]], excludedIds: [],
+  }));
+  let finish!: (puzzle: { themes: string }) => void;
+  (fetchPuzzle as jest.Mock).mockResolvedValue({ themes: 'endgame pin' })
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  await remount();
+  expect(fetchPuzzle).toHaveBeenCalledTimes(8);
+  await act(async () => { context.complete('legacy', puzzleIds[1]); finish({ themes: 'fork pin' }); });
+  expect(context.board).toMatchObject({ puzzleIds, completedIds: puzzleIds.slice(0, 2),
+    pieceThemes: ['', 'fork', ...Array(7).fill('pin')] });
+  await remount();
+  expect(fetchPuzzle).toHaveBeenCalledTimes(8);
+  expect(fetchRandomPuzzleSet).not.toHaveBeenCalled();
 });
 
 test('ensure() before the saved board is read does not draw a new one', async () => {

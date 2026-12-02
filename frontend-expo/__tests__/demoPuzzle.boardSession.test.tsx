@@ -23,7 +23,8 @@ beforeEach(async () => {
   jest.spyOn(jest.requireMock('expo-router'), 'useLocalSearchParams').mockImplementation(() => params);
   jest.spyOn(jest.requireMock('expo-router'), 'useRouter').mockReturnValue({ dismissTo });
   fakeBoard.puzzle = toSupabasePuzzle(PUZZLES[0]);
-  (fetchRandomPuzzleSet as jest.Mock).mockResolvedValue([fakeBoard.puzzle.puzzleid, ...Array.from({ length: 8 }, (_, i) => `other-${i}`)]);
+  const ids = [fakeBoard.puzzle.puzzleid, ...Array.from({ length: 8 }, (_, i) => `other-${i}`)];
+  (fetchRandomPuzzleSet as jest.Mock).mockResolvedValue(ids.map(id => ({ id, theme: 'fork' })));
   await act(async () => { root = create(tree()); });
   await act(async () => { context.ensure(); });
   params = { puzzle: fakeBoard.puzzle.puzzleid, boardSession: context.board!.id };

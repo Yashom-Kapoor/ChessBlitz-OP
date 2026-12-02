@@ -1,14 +1,18 @@
 /// <reference types="jest" />
 import React, { act } from 'react';
 import { create, ReactTestRenderer } from 'react-test-renderer';
-import { Alert, Text, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, Alert, Text, TouchableOpacity } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { chooseProfilePhoto } from '@/utils/profilePhoto';
 import ProfileScreen from '@/app/profile';
 import { supabase } from '@/api/SupabaseClient';
 
 jest.mock('@/api/SupabaseClient', () => ({ supabase: { auth: { signOut: jest.fn() } } }));
+const mockSaveAvatar = jest.fn();
 jest.mock('@/context/UserContext', () => ({ useUser: () => ({
+  authUserId: 'alice',
   userData: { userId: 'alice', name: 'Alice', email: 'alice@example.com' },
-  loadUser: jest.fn().mockResolvedValue(undefined), updateUserData: jest.fn(), saveAvatar: jest.fn(),
+  loadUser: jest.fn().mockResolvedValue(undefined), updateUserData: jest.fn(), saveAvatar: mockSaveAvatar,
 }) }));
 jest.mock('@/context/ThemeContext', () => ({ useTheme: () => ({ theme: { primaryText: '#111111', primaryButton: '#eeeeee', buttonShadow: '#444444' } }) }));
 jest.mock('@/context/GlobalStyle', () => ({ __esModule: true, default: () => ({}) }));
@@ -16,7 +20,6 @@ jest.mock('@/context/Backgrounds', () => ({ BackgroundContext: ({ children }: an
 jest.mock('@/components/GlassBlurView', () => () => null);
 jest.mock('@/components/Avatar', () => () => null);
 jest.mock('@/components/profile/ClassroomMembership', () => () => null);
-jest.mock('@/components/profile/LeaderboardName', () => () => null);
 jest.mock('@/utils/profilePhoto', () => ({ chooseProfilePhoto: jest.fn() }));
 jest.mock('expo-router', () => ({ useRouter: () => ({}), useGlobalSearchParams: () => ({}), useFocusEffect: jest.fn() }));
 let root: ReactTestRenderer;
@@ -28,6 +31,26 @@ beforeEach(async () => {
   await act(async () => { root = create(<ProfileScreen />); });
 });
 afterEach(async () => { await act(async () => { root.unmount(); }); jest.restoreAllMocks(); });
+test('the avatar pencil opens the picker and shows progress until the photo is saved', async () => {
+  const photoButton = root.root.findAllByType(TouchableOpacity).find(b => b.props.accessibilityLabel === 'Change profile photo')!;
+  expect(photoButton.findByType(MaterialCommunityIcons).props.name).toBe('pencil');
+  expect(root.root.findAllByType(Text).map(t => t.props.children)).not.toContain('Change photo');
+  let finish!: () => void;
+  (chooseProfilePhoto as jest.Mock).mockResolvedValue('photo-data');
+  mockSaveAvatar.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));
+  await act(async () => { photoButton.props.onPress(); });
+  expect(mockSaveAvatar).toHaveBeenCalledWith('photo-data', 'alice');
+  expect(photoButton.props.disabled).toBe(true);
+  expect(photoButton.findByType(ActivityIndicator)).toBeDefined();
+  await act(async () => { finish(); });
+  expect(photoButton.findByType(MaterialCommunityIcons).props.name).toBe('pencil');
+});
+
+test('the optional leaderboard nickname is the profile field between Name and Email', () => {
+  const fields = ['Name', 'Leaderboard nickname (optional)', 'Email'];
+  expect(root.root.findAllByType(Text).map(t => t.props.children).filter(label => fields.includes(label))).toEqual(fields);
+});
+
 test('signs out this device once and shows progress during the request', async () => {
   let finish!: (value: { error: null }) => void;
   (supabase.auth.signOut as jest.Mock).mockReturnValue(new Promise(resolve => { finish = resolve; }));

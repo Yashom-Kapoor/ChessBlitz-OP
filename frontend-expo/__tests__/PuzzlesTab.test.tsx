@@ -2,6 +2,7 @@
 import React, { act } from 'react';
 import { create, ReactTestRenderer } from 'react-test-renderer';
 import { Pressable, Text, TouchableOpacity, View } from 'react-native';
+import { Path } from 'react-native-svg';
 import PuzzlesScreen, { RATED_BOARD_COLOR, RATED_PUZZLES_SUBTITLE, RATED_PUZZLES_TITLE } from '@/app/(tabs)/puzzles';
 import ThemePuzzleGrid from '@/components/puzzles/ThemePuzzleGrid';
 import ThemeRatingsList, { LOCKED_DESATURATION } from '@/components/puzzles/ThemeRatingsList';
@@ -53,7 +54,7 @@ beforeEach(() => {
   (claimBoardReward as jest.Mock).mockResolvedValue(2000);
   (fetchRandomPuzzleSet as jest.Mock).mockImplementation(async () => {
     draw += 1;
-    return Array.from({ length: 9 }, (_, i) => `draw${draw}-${i}`);
+    return Array.from({ length: 9 }, (_, i) => ({ id: `draw${draw}-${i}`, theme: PUZZLE_THEMES[i].key }));
   });
 });
 afterEach(async () => { await act(async () => { root?.unmount(); }); });
@@ -84,13 +85,18 @@ test('solved pieces are checked and disabled, and claiming 1000 blitz appears on
   mockIsTablet = true;
   await act(async () => { root = create(tab()); });
   const first = board.board!;
+  const fills = () => root.root.findByType(ThemePuzzleGrid).findAllByType(Path).map(path => path.props.fill);
+  const colors = PUZZLE_THEMES.slice(0, 9).map(theme => theme.color);
+  expect(fills()).toEqual(colors);
   await act(async () => { board.complete(first.id, first.puzzleIds[0]); });
+  expect(fills()).toEqual(['none', ...colors.slice(1)]);
   expect(pieces()[0].props).toMatchObject({ disabled: true, accessibilityLabel: 'Rated puzzle 1 of 9, completed' });
   expect(texts().filter(t => t === '✓')).toHaveLength(1);
   expect(root.root.findAllByType(Text).some(t => Array.isArray(t.props.children) && t.props.children.join('') === '1 of 9 solved')).toBe(true);
   expect(button('Claim 1000 blitz')).toBeUndefined();
   await act(async () => { first.puzzleIds.slice(1).forEach(id => board.complete(first.id, id)); });
   expect(texts().filter(t => t === '✓')).toHaveLength(9);
+  expect(fills()).toEqual(Array(9).fill('none'));
   expect(button('New board')).toBeUndefined();
   const claim = button('Claim 1000 blitz')!;
   expect(root.root.findAllByType(Text).some(t => Array.isArray(t.props.children) && t.props.children.join('') === 'Claim 1000')).toBe(true);
@@ -99,6 +105,7 @@ test('solved pieces are checked and disabled, and claiming 1000 blitz appears on
   expect(mockLoadShop).toHaveBeenCalledTimes(1);
   expect(fetchRandomPuzzleSet).toHaveBeenLastCalledWith(DEFAULT_UNLOCKED_THEMES, first.puzzleIds);
   expect(pieces().every(piece => !piece.props.disabled)).toBe(true);
+  expect(fills()).toEqual(colors);
   expect(button('Claim 1000 blitz')).toBeUndefined();
 });
 
