@@ -73,6 +73,13 @@ Run its integration tests from the repository root with
 `python3 -m unittest discover -s supabase/tests -v`. PostgreSQL's `initdb`, `pg_ctl`, and `psql`
 must be on `PATH`; the tests create and remove their own isolated local database.
 
+### Weekly classroom standings
+
+Apply `supabase/migrations/20261201000100_weekly_classroom_leaderboard.sql` when setting up a new database.
+`GET /leaderboards/weekly` uses the caller’s membership and sums recorded gains and losses from rated attempts
+since Monday at 00:00 UTC. Only classmates with an attempt in that window appear. An unenrolled player receives
+`{"classroom": null, "rankings": []}`. Overall standings continue to use each player's current rating across all classrooms.
+
 ## Working with Supabase queries
 
 `.single()` **raises** when a query matches zero rows, which surfaces as a `500`. Use

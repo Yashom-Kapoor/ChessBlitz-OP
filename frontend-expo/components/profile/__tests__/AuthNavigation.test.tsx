@@ -27,7 +27,7 @@ jest.mock('expo-router', () => {
   Stack.Screen = ({ name }: any) => require('react').createElement('screen', { name });
   // Model the documented Stack.Protected contract: denied routes leave the stack.
   Stack.Protected = ({ guard, children }: any) => guard ? children : null;
-  return { Stack, useGlobalSearchParams: () => ({}), useNavigation: () => ({}), useRouter: () => ({}) };
+  return { Stack, useGlobalSearchParams: () => ({}), usePathname: () => '/home', useNavigation: () => ({}), useRouter: () => ({}) };
 });
 let root: ReactTestRenderer;
 const screens = () => root.root.findAllByType('screen' as any).map(s => s.props.name);

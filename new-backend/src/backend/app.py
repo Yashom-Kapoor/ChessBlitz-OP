@@ -1012,6 +1012,18 @@ def route_get_students(classroom_id):
     return jsonify(students)
 
 # -------- LEADERBOARD MANAGEMENT --------
+@app.get("/leaderboards/weekly")
+@require_auth
+def weekly_classroom_leaderboard():
+    client = get_supabase_with_auth(get_bearer_token(request))
+    try:
+        result = client.rpc("get_my_weekly_leaderboard", {}).execute()
+        return jsonify(result.data)
+    except Exception:
+        app.logger.exception("Weekly classroom leaderboard lookup failed")
+        return jsonify({"error": "Could not load weekly rankings."}), 500
+
+
 # Get students in a classroom
 @app.route("/leaderboards/<classroom_id>/<sorting_method>", methods=["GET"])
 @require_auth

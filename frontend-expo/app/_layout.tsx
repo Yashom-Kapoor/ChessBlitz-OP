@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -69,6 +69,7 @@ function SessionRoot({ isTablet }: { isTablet: boolean }) {
 
 function ThemedRoot({ isTablet }: { isTablet: boolean }) {
   const { authUserId } = useUser();
+  const pathname = usePathname();
   const { theme } = useTheme();
   const styles = GlobalStyle(theme, isTablet);
   const navigation = useNavigation();
@@ -188,7 +189,7 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
         </Stack.Protected>
         <Stack.Screen name="+not-found" />
       </Stack>
-      <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      <StatusBar style={pathname === '/classroom' || theme.dark ? 'light' : 'dark'} />
     </>
   );
 }

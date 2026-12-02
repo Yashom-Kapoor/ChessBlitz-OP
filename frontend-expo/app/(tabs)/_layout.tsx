@@ -1,11 +1,9 @@
 import { useEffect, useCallback, useState } from 'react';
-import { Platform, View } from 'react-native';
-import { useFonts } from 'expo-font';
-import * as SplashScreen from 'expo-splash-screen';
+import { View } from 'react-native';
 import IpadPagesBar from '@/components/IpadPagesBar';
 import NativePagesBar from '@/components/NativePagesBar';
 import TopBar from '@/components/TopBar';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, usePathname } from 'expo-router';
 import { useUser } from '@/context/UserContext';
 import { useShop } from '@/context/ShopContext';
 import { useIsTablet } from '@/hooks/useIsTablet';
@@ -16,6 +14,7 @@ export const unstable_settings = { initialRouteName: 'home' };
 
 export default function TabLayout() {
   const isTablet = useIsTablet();
+  const pathname = usePathname();
   const { loadUser } = useUser();
   const { loadShop, loadPrices } = useShop();
 
@@ -37,7 +36,7 @@ export default function TabLayout() {
 
   return (
     <View style={{ flex: 1 }}>
-      <TopBar updating={statsUpdating} />
+      {pathname !== '/classroom' && <TopBar updating={statsUpdating} />}
       {isTablet ? <IpadPagesBar /> : <NativePagesBar />}
     </View>
   );
