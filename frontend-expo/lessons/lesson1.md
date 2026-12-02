@@ -1,3 +1,7 @@
+---
+title: The Pieces
+description: Meet the chess pieces and learn how they move!
+---
 START LESSON 1
 
 ***PAGE***

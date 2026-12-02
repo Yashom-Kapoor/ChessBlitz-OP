@@ -2,8 +2,8 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { getPuzzleActionAvailability } from '@/components/puzzles/puzzleActions';
 import React, { useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, View, Text, StyleSheet, Pressable, Image } from 'react-native';
-import { useGlobalSearchParams, useLocalSearchParams, useRouter } from 'expo-router';
-import { useThemePuzzleSessions } from '@/context/ThemePuzzleSessionContext';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { usePuzzleBoard } from '@/context/PuzzleBoardContext';
 import ChessboardDemo from '@/components/puzzles/ChessboardDemo';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { secondsToHMS } from '@/utils/Time';
@@ -28,11 +28,13 @@ import GlobalStyle from '@/context/GlobalStyle';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import GlassBlurView from '@/components/GlassBlurView';
 import { postCompletedPuzzle } from '@/api/PostCompleted';
+import { trackCompletion } from '@/utils/pendingCompletion';
 import { supabase } from '@/api/SupabaseClient';
 import PuzzleDevHUD from '@/components/puzzles/PuzzleDevHUD';
 import WrongMovePrompt from '@/components/puzzles/WrongMovePrompt';
 import { opponentDelay, usePuzzleSettings } from '@/context/PuzzleSettingsContext';
 import * as Haptics from 'expo-haptics';
+import { useIsTablet } from '@/hooks/useIsTablet';
 
 type PuzzleData = {
     fen: string;
@@ -58,7 +60,7 @@ const toMoveNotation = (move: string): MoveNotation => ({
 export default function DemoPuzzle() {
     const { theme } = useTheme();
     const { autoFlip, opponentSpeed, haptics, showTimer } = usePuzzleSettings();
-    const isTablet = useGlobalSearchParams().isTablet === 'true';
+    const isTablet = useIsTablet();
     const windowSize = useWindowDimensions();
     const [layoutSize, setLayoutSize] = useState({ width: windowSize.width, height: windowSize.height });
     const headerHeight = useHeaderHeight();
@@ -67,11 +69,10 @@ export default function DemoPuzzle() {
     const boardSize = Math.floor(Math.max(8, Math.min(layoutSize.width, layoutSize.height - boardTop - (isTablet ? 220 : 190))) / 8) * 8;
     const styles = GlobalStyle(theme, isTablet);
 
-    // Theme pieces open their assigned ID; ordinary practice keeps its random loader.
-    const { puzzle: puzzleParam, theme: themeParam, themeSession } = useLocalSearchParams();
+    // Board pieces open their assigned ID; with no params the random loader still works.
+    const { puzzle: puzzleParam, boardSession } = useLocalSearchParams();
     const requestedPuzzleId = typeof puzzleParam === 'string' ? puzzleParam : undefined;
-    const requestedPuzzleTheme = typeof themeParam === 'string' ? themeParam : undefined;
-    const completeThemePuzzle = useThemePuzzleSessions()?.complete;
+    const completeBoardPuzzle = usePuzzleBoard()?.complete;
     const router = useRouter();
 
     const chessboardRef = useRef<any>(null);
@@ -264,15 +265,15 @@ export default function DemoPuzzle() {
             }
         };
 
-        void submitCompletion();
-        // Session checkmarks don't depend on the separate rating/statistics request finishing.
-        if (requestedPuzzleTheme && typeof themeSession === 'string' && requestedPuzzleId === currentPuzzle.puzzleid &&
-            completeThemePuzzle?.(requestedPuzzleTheme, themeSession, currentPuzzle.puzzleid)) {
-            router.dismissTo({ pathname: '/puzzles/themes/[theme]',
-                params: { theme: requestedPuzzleTheme, isTablet: String(isTablet) } });
+        // Track the whole save (user lookup included) before leaving, so the Puzzles tab's reload waits for it.
+        trackCompletion(submitCompletion());
+        // Board checkmarks don't depend on the separate rating/statistics request finishing.
+        if (typeof boardSession === 'string' && requestedPuzzleId === currentPuzzle.puzzleid &&
+            completeBoardPuzzle?.(boardSession, currentPuzzle.puzzleid)) {
+            router.dismissTo('/(tabs)/puzzles');
         }
     }, [currentPuzzle, elapsedTime, hintsUsed, puzzleCompleted, redosUsed, undosUsed,
-        completeThemePuzzle, requestedPuzzleId, requestedPuzzleTheme, themeSession, router, isTablet]);
+        completeBoardPuzzle, requestedPuzzleId, boardSession, router]);
 
     const initializePuzzle = (puzzle: PuzzleData) => {
         const nextMoves = splitMoves(puzzle.moves);
@@ -572,7 +573,6 @@ export default function DemoPuzzle() {
                     colors={{ black: theme.player2Square, white: theme.player1Square }}
                     isTablet={isTablet}
                     puzzleId={requestedPuzzleId}
-                    puzzleTheme={requestedPuzzleTheme}
                     onPuzzleLoaded={initializePuzzle}
                     onMove={handleMove}
                     gestureEnabled={gestureEnabled}

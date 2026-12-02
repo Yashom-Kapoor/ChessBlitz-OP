@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Image, StyleSheet, ImageBackground, Text, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { configureReanimatedLogger, ReanimatedLogLevel } from 'react-native-reanimated';
@@ -6,9 +6,9 @@ import GlobalStyle from '@/context/GlobalStyle';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import backgroundImages from '@/context/Backgrounds';
 import { Themes } from '@/constants/Themes';
-import { getDeviceTypeAsync, DeviceType } from 'expo-device';
-import GlassBlurView from '@/components/GlassBlurView';
+import { AuthButton, AuthCard, AuthTitle } from '@/components/AuthForm';
 import { supabase } from '@/api/SupabaseClient';
+import { useIsTablet } from '@/hooks/useIsTablet';
 
 // This is the default configuration
 configureReanimatedLogger({
@@ -19,12 +19,7 @@ configureReanimatedLogger({
 export default function HomeScreen() {
   const router = useRouter(); // Access router object
   const theme = Themes.default;
-  const [isTablet, setIsTablet] = useState(false);
-  useEffect(() => {
-    getDeviceTypeAsync().then(deviceType => {
-      setIsTablet(deviceType === DeviceType.TABLET);
-    });
-  }, []);
+  const isTablet = useIsTablet();
 
   const styles = GlobalStyle(theme, isTablet);
   const localStyles = StyleSheet.create({
@@ -50,14 +45,6 @@ export default function HomeScreen() {
       paddingHorizontal: 20,
       width: '100%',
       alignItems: 'flex-end',
-    },
-    button: {
-      padding: 20,
-      paddingHorizontal: 20,
-      borderRadius: isTablet ? 30 : 20,
-      width: '70%',
-      alignItems: 'center',
-      boxShadow: `0 7 0 ${theme.buttonShadow}`,
     },
 
     logInSplash: {
@@ -88,10 +75,7 @@ export default function HomeScreen() {
               console.error('[guest login] signInAnonymously failed:', error.message);
               return;
             }
-            router.push({
-              pathname: `/(tabs)/puzzles`,
-              params: { isTablet: String(isTablet) }
-            });
+            router.push('/(tabs)/home');
           }}
         >
           <Text style={[styles.link, { color: theme.primaryText, textAlign: 'right' }]}>
@@ -99,26 +83,12 @@ export default function HomeScreen() {
           </Text>
         </TouchableOpacity>
 
-        <Text style={[styles.title, { color: theme.primaryText, textAlign: 'center' }]}>
-          Create your{'\n'}ChessBlitz account
-        </Text>
-
-        <TouchableOpacity // Sign up
-          style={[localStyles.button]}
-          onPress={() => router.push(`/auth/sign_up?isTablet=${isTablet}`)}
-        >
-          <GlassBlurView theme={theme} isTablet={isTablet} color={theme.secondaryButton} glass={'clear'} />
-          <Text style={[styles.h4, { color: theme.secondaryText }]}>Sign Up with Email</Text>
-        </TouchableOpacity>
-
-        <Text style={[styles.h5, { color: theme.primaryText, paddingTop: 15 }]}>Already have an account?</Text>
-        <TouchableOpacity // Sign in
-          style={[localStyles.button]}
-          onPress={() => router.push(`/auth/log_in?isTablet=${isTablet}`)}
-        >
-          <GlassBlurView theme={theme} isTablet={isTablet} color={theme.primaryButton} glass={'clear'} />
-          <Text style={[styles.h4, { color: theme.primaryText }]}>Log In</Text>
-        </TouchableOpacity>
+        <AuthCard isTablet={isTablet}>
+          <AuthTitle isTablet={isTablet} subtitle="create your account" />
+          <AuthButton isTablet={isTablet} title="Sign up with Email" onPress={() => router.push('/auth/sign_up')} />
+          <Text style={[styles.h5, { color: theme.primaryText, textAlign: 'center', paddingTop: 10 }]}>Already have an account?</Text>
+          <AuthButton isTablet={isTablet} title="Sign in" onPress={() => router.push('/auth/log_in')} />
+        </AuthCard>
 
       </SafeAreaProvider>
 

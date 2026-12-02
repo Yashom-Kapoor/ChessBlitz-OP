@@ -2,7 +2,7 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { getPuzzleActionAvailability } from '@/components/puzzles/puzzleActions';
 import React, { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { useWindowDimensions, View, Text, StyleSheet, Pressable, Image, ImageBackground, Platform, TouchableOpacity } from 'react-native';
-import { useGlobalSearchParams, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import ChessboardDemo from '@/components/puzzles/ChessboardDemo';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { secondsToHMS } from '@/utils/Time';
@@ -17,11 +17,13 @@ import GlobalStyle from '@/context/GlobalStyle';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import GlassBlurView from '@/components/GlassBlurView';
 import { postCompletedPuzzle } from '@/api/PostCompleted';
+import { trackCompletion } from '@/utils/pendingCompletion';
 import { supabase } from '@/api/SupabaseClient';
 import PuzzleDevHUD from '@/components/puzzles/PuzzleDevHUD';
 import { opponentDelay, usePuzzleSettings } from '@/context/PuzzleSettingsContext';
 import * as Haptics from 'expo-haptics';
 import WrongMovePrompt from '@/components/puzzles/WrongMovePrompt';
+import { useIsTablet } from '@/hooks/useIsTablet';
 
 interface LessonPuzzleProps {
     page: number;
@@ -36,7 +38,7 @@ interface LessonPuzzleProps {
 export default function LessonPuzzle({ length, page, pageBack, pageForward, pagePrevPuzzle, pageNextPuzzle, puzzleId }: LessonPuzzleProps) {
     const { theme } = useTheme();
     const { autoFlip, opponentSpeed, haptics } = usePuzzleSettings();
-    const isTablet = useGlobalSearchParams().isTablet === 'true';
+    const isTablet = useIsTablet();
     const windowSize = useWindowDimensions();
     const [layoutSize, setLayoutSize] = useState({ width: windowSize.width, height: windowSize.height });
     const headerHeight = useHeaderHeight();
@@ -402,7 +404,7 @@ export default function LessonPuzzle({ length, page, pageBack, pageForward, page
                     console.error('Failed to submit puzzle completion:', error);
                 }
             };
-            submitCompletion();
+            trackCompletion(submitCompletion());
         }
     }, [puzzleCompleted]);
 
@@ -418,6 +420,7 @@ export default function LessonPuzzle({ length, page, pageBack, pageForward, page
             <View style={localStyles.boardWrapper}>
                 {chessboardRef.current?.getPuzzle() ? (
                     <ChessboardDemo
+                        puzzleId={puzzleId}
                         boardSize={boardSize}
                         playerBlack={autoFlip && chessboardRef.current?.getPuzzle()?.fen?.split(' ')[1] === 'w'}
                         ref={chessboardRef}
@@ -428,6 +431,7 @@ export default function LessonPuzzle({ length, page, pageBack, pageForward, page
                     />
                 ) : (
                     <ChessboardDemo
+                        puzzleId={puzzleId}
                         boardSize={boardSize}
                         playerBlack={false}
                         ref={chessboardRef}

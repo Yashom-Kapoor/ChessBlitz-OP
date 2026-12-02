@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack, useGlobalSearchParams, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -7,19 +7,20 @@ import { ThemeProvider, useTheme } from '@/context/ThemeContext';
 import { UserProvider, useUser } from '@/context/UserContext';
 import { ShopProvider } from '@/context/ShopContext';
 import { PuzzleSettingsProvider } from '@/context/PuzzleSettingsContext';
-import { ThemePuzzleSessionProvider } from '@/context/ThemePuzzleSessionContext';
+import { PuzzleBoardProvider } from '@/context/PuzzleBoardContext';
 import { getFocusedRouteNameFromRoute } from "expo-router/react-navigation";
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import GlobalStyle from '@/context/GlobalStyle';
 import { LinearGradient } from 'expo-linear-gradient';
 import GlassBlurView from '@/components/GlassBlurView';
 import { ScreenStackHeaderBackButtonImage } from 'react-native-screens';
+import { useIsTablet } from '@/hooks/useIsTablet';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const isTablet = useGlobalSearchParams().isTablet === 'true';
+  const isTablet = useIsTablet();
 
   const [loaded] = useFonts({
     Nunito: require('../assets/fonts/Nunito.ttf'),
@@ -59,9 +60,9 @@ function SessionRoot({ isTablet }: { isTablet: boolean }) {
   if (!authReady) return null;
   return (
     <ShopProvider>
-      <ThemePuzzleSessionProvider key={authUserId ?? 'signed-out'}>
+      <PuzzleBoardProvider key={authUserId ?? 'signed-out'} userId={authUserId}>
         <ThemedRoot isTablet={isTablet} />
-      </ThemePuzzleSessionProvider>
+      </PuzzleBoardProvider>
     </ShopProvider>
   );
 }
@@ -139,13 +140,13 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
             name="(tabs)"
             options={({ route }) => {
               // derive active tab from nested tab navigator state
-              const focused = getFocusedRouteNameFromRoute(route) ?? 'puzzles';
+              const focused = getFocusedRouteNameFromRoute(route) ?? 'home';
               // map route names to friendly titles if desired
               const titleMap: Record<string, string> = {
-                puzzles: 'Puzzles',
                 lessons: 'Lessons',
-                ranking: 'Ranking',
-                profile: 'Profile',
+                puzzles: 'Puzzles',
+                home: 'Home',
+                classroom: 'Classroom',
                 shop: 'Shop',
               };
               return {
@@ -156,13 +157,9 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
             }}
           />
           <Stack.Screen
-            name="puzzles/themes/[theme]"
-            options={{ headerShown: false, animation: 'ios_from_right' }}
-          />
-          <Stack.Screen
             name="puzzles/demo_puzzle"
             options={() => ({
-              title: 'Demo Puzzle',
+              title: 'Rated Puzzle',
               animation: 'ios_from_right',
               headerShown: true,
               headerBackVisible: true,
@@ -172,6 +169,16 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
           <Stack.Screen
             name="lessons/[lesson]"
             options={() => ({
+              animation: 'ios_from_right',
+              headerShown: true,
+              headerBackVisible: true,
+              headerBackButtonDisplayMode: 'minimal'
+            })}
+          />
+          <Stack.Screen
+            name="profile"
+            options={() => ({
+              title: 'Profile',
               animation: 'ios_from_right',
               headerShown: true,
               headerBackVisible: true,
