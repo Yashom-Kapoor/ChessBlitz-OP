@@ -1,3 +1,7 @@
+---
+title: Zugzwang
+description: When every choice ends badly
+---
 # Zugzwang — Introduction
 
 ## Instruction

@@ -1,3 +1,7 @@
+---
+title: Back Rank Mate
+description: When the king is trapped behind a wall
+---
 # Back Rank Mate — Introduction
 
 ## Instruction

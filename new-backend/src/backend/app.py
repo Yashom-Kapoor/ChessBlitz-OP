@@ -27,6 +27,10 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 app = Flask(__name__)
 CORS(app)
 
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({"status": "ok"}), 200
+
 # Facts records for hints (Ticket 1): GET /puzzles/<id>/records
 try:
     from backend.records_api import records_bp

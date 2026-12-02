@@ -15,10 +15,11 @@ cp .env.example .env    # then fill in the real values
 uv run backend
 ```
 
-Serves on `http://127.0.0.1:5000`. Verify with:
+Serves on `http://127.0.0.1:5050` by default. Verify with:
 
 ```bash
-curl -i http://127.0.0.1:5000/shop/prices
+curl -i http://127.0.0.1:5050/health
+curl -i http://127.0.0.1:5050/shop/prices
 ```
 
 A `401` is the correct response — the server is running and refusing an unauthenticated request.
@@ -31,7 +32,7 @@ A connection error means it isn't up. (`Server: AirTunes` means macOS AirPlay ha
 | `SUPABASE_URL` | Your Supabase project URL |
 | `SUPABASE_KEY` | The **anon** key — not the service-role key |
 | `OPEN_ROUTER_KEY` | OpenRouter key, for AI hint generation |
-| `PORT` | Optional, defaults to `5000` |
+| `PORT` | Optional, defaults to `5050` |
 | `DEV_TOOLS` | Optional. `1` enables the dev console at `/dev` and its endpoints; anything else makes them 404 |
 
 > Note the name is `OPEN_ROUTER_KEY`, not `OPENROUTER_API_KEY`. Easy to get wrong.
