@@ -1,3 +1,8 @@
+---
+title: Back Rank Mate
+description: When the king is trapped behind a wall
+---
+
 START LESSON BACK RANK MATE
 
 ***PAGE***

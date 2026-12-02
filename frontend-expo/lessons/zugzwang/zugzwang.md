@@ -1,3 +1,8 @@
+---
+title: Zugzwang
+description: When every choice ends badly
+---
+
 START LESSON ZUGZWANG
 
 ***PAGE***
