@@ -82,25 +82,23 @@ since Monday at 00:00 UTC. Only classmates with an attempt in that window appear
 
 ## Rated board rewards
 
-Apply `supabase/migrations/20261202000100_puzzle_reward_inventory.sql` after the existing rating
-and puzzle-set migrations. Release the board-aware API and Expo client together. The migration
-keeps the existing 1,000-Blitz offer for newly issued boards until the reward design is approved
-and the corresponding client ships. To enable draws for subsequent boards, the database owner
-runs `update puzzle_rewards.settings set draws_enabled = true where singleton;`. Each board keeps
-the offer it was issued with. The hosted database is managed separately from this branch.
+Apply the migrations through `20261202000200_instant_board_wheel.sql` in timestamp order.
+After the approved wheel screen ships, enable new boards with
+`update puzzle_rewards.settings set draws_enabled = true where singleton;`.
+Boards already issued with a fixed offer retain their 1,000-Blitz payout.
 
 | Request | Behavior |
 |---|---|
-| `POST /puzzles/board` | Resume the player's open board or issue nine puzzles. The Expo client can supply its pre-upgrade saved board once. The server checks old solves against recorded attempts. |
-| `POST /puzzles/completed` | Include `board_id` when solving an assigned puzzle. A retry of a saved solve returns its recorded gain. Lesson and standalone attempts still work without a board ID. |
-| `POST /puzzles/board-reward` | Send `{"board_id":"<uuid>"}` after nine recorded solves. Retries return the original prize. |
-| `GET /shop/inventory` | Read balances, item counts, active boost, queued tactic, owned boards, unlocked tactics, percentage odds, last prize and inventory version. |
-| `POST /shop/inventory/activate` | Send `{"item":"rating_boost","version":3}` or `{"item":"theme_focus","theme":"fork","version":3}` with the version just read. A null focus theme clears the selection. Refresh after a conflict. |
+| `POST /puzzles/board` | Resume the saved board, or return its pending wheel result. Includes nine puzzle IDs, solved IDs, themes, remaining automatic boosts and wheel odds. |
+| `POST /puzzles/completed` | Send the assigned `board_id`. The ninth distinct solve settles the spin and records the prize in the same transaction. The response includes the updated board. Replays return the saved attempt. |
+| `POST /puzzles/board-reward` | Claim a legacy fixed payout or read an existing wheel receipt by board ID. |
+| `POST /puzzles/board/continue` | Send `{"board_id":"<uuid>"}` after the reveal. When `focusRequired` is true, also send a tactic such as `"theme":"fork"`. The server saves the complete next board atomically. A retried request resumes the committed board. |
 
-The 2× boost applies once to a positive overall gain on a rated board. Theme Focus is charged
-only when a full board is created. The same nine puzzles resume across devices. A reveal screen
-can call `claim(false)`, let the player pick a tactic or save the item, then call `ensure()`
-to open the next board.
+The wheel gives Blitz (54%), an automatically armed 2× boost (25%), Theme Focus (20%),
+or a permanent cosmetic board theme (1%). A boost applies once to the next positive rated-board
+gain. Additional boosts cover successive eligible solves. A focus spin resumes at the tactic
+choice until nine matching puzzles can be issued. All wheel, board and boost state belongs to the
+authenticated account in PostgreSQL. The app can recover it on a fresh install.
 
 ## Working with Supabase queries
 

@@ -685,25 +685,16 @@ def board_reward_route():
     return puzzle_rpc("claim_rated_board", {"board_id": board_id}, 201)
 
 
-@app.get("/shop/inventory")
+@app.post("/puzzles/board/continue")
 @require_auth
-def puzzle_inventory_route():
-    return puzzle_rpc("get_puzzle_inventory", {})
-
-
-@app.post("/shop/inventory/activate")
-@require_auth
-def activate_puzzle_item_route():
+def advance_rated_board_route():
     body = json_object()
-    version, item, theme = body.get("version"), body.get("item"), body.get("theme")
-    if (
-        type(version) is not int
-        or not 0 <= version < 2**63
-        or item not in ("rating_boost", "theme_focus")
-        or (theme is not None and not isinstance(theme, str))
+    board_id, theme = body.get("board_id"), body.get("theme")
+    if not valid_board_id(board_id) or (
+        theme is not None and (not isinstance(theme, str) or theme not in PUZZLE_THEMES)
     ):
-        return jsonify({"error": "Invalid inventory selection."}), 400
-    return puzzle_rpc("activate_puzzle_item", {"item": item, "theme": theme, "expected_version": version})
+        return jsonify({"error": "Choose a valid board and tactic."}), 400
+    return puzzle_rpc("advance_rated_board", {"board_id": board_id, "focus_theme": theme})
 
 
 # -------- LESSONS (CONTENT SUBTEAM) -------- THIS WHOLE BLACK IS OLD AND TEMPORARY, JUST FOR TESTING PURPOSES.

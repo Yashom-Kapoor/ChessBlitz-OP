@@ -20,7 +20,7 @@ export function firstUnlockedTheme(tags: unknown, unlocked: readonly string[]): 
 
 export const PUZZLE_THEME_TEXT_COLOR = '#FFFFFF';
 
-/** The ten starting tactics. The inventory also lists tactics won on rated boards. */
+/** The ten tactics available for mixed boards and Theme Focus. */
 export const DEFAULT_UNLOCKED_THEMES: readonly string[] = PUZZLE_THEMES.map(theme => theme.key);
 
 const channels = (hex: string) => [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));

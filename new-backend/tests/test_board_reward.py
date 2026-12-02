@@ -27,8 +27,7 @@ class BoardRewardTest(unittest.TestCase):
         for method, path in [
             ("post", "/puzzles/board"),
             ("post", "/puzzles/board-reward"),
-            ("get", "/shop/inventory"),
-            ("post", "/shop/inventory/activate"),
+            ("post", "/puzzles/board/continue"),
             ("post", "/puzzles/completed"),
         ]:
             self.assertEqual(getattr(self.client, method)(path).status_code, 401)
@@ -73,14 +72,12 @@ class BoardRewardTest(unittest.TestCase):
             "save_puzzle_attempt", {"puzzle_id": "p1", "rated_board": BOARD, "elapsed": None, "won": True}
         )
 
-    def test_activation_passes_chosen_theme_and_inventory_version(self):
-        self.database.rpc.return_value.execute.return_value.data = {"queued_theme": "fork"}
+    def test_continue_uses_board_and_wheel_choice(self):
+        self.database.rpc.return_value.execute.return_value.data = {"themes": ["fork"]}
         response = self.client.post(
-            "/shop/inventory/activate",
-            json={"item": "theme_focus", "theme": "fork", "version": 2},
-            headers=self.headers,
+            "/puzzles/board/continue", json={"board_id": BOARD, "theme": "fork"}, headers=self.headers
         )
-        self.assertEqual(response.json, {"queued_theme": "fork"})
+        self.assertEqual(response.json, {"themes": ["fork"]})
         self.database.rpc.assert_called_once_with(
-            "activate_puzzle_item", {"item": "theme_focus", "theme": "fork", "expected_version": 2}
+            "advance_rated_board", {"board_id": BOARD, "focus_theme": "fork"}
         )

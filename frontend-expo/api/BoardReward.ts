@@ -7,25 +7,15 @@ export const BOARD_REWARD = 1000;
 export type BoardPrize =
   | { kind: 'blitz'; amount: number }
   | { kind: 'rating_boost' | 'theme_focus' }
-  | { kind: 'board_theme' | 'puzzle_theme'; theme: string };
-
-export type PuzzleInventory = {
-  boosts: number;
-  focuses: number;
-  boost_active: boolean;
-  queued_theme: string | null;
-  version: number;
-  currency: number;
-  unlocked_themes: string[];
-  earned_themes: string[];
-  draw_odds: Record<BoardPrize['kind'], number>;
-  owned_boards: string[];
-  last_reward: BoardPrize | null;
-};
+  | { kind: 'board_theme'; theme: string };
 
 export type RatedBoard = {
   id: string;
   useDraw: boolean;
+  prize: BoardPrize | null;
+  boostsRemaining: number;
+  focusRequired: boolean;
+  drawOdds: Record<string, number>;
   puzzleIds: string[];
   pieceThemes: string[];
   completedIds: string[];
@@ -64,8 +54,5 @@ export const openRatedBoard = (legacy?: LegacyBoard, userId?: string | null) =>
 export const claimBoardReward = (boardId: string, userId?: string | null) =>
   rewardRequest<BoardPrize>('/puzzles/board-reward', { board_id: boardId }, userId);
 
-export const getPuzzleInventory = (userId?: string) => rewardRequest<PuzzleInventory>('/shop/inventory', undefined, userId);
-
-export type ItemSelection = { item: 'rating_boost' } | { item: 'theme_focus'; theme: string | null };
-export const activatePuzzleItem = (selection: ItemSelection, version: number, userId?: string) =>
-  rewardRequest<PuzzleInventory>('/shop/inventory/activate', { ...selection, version }, userId);
+export const advanceRatedBoard = (boardId: string, theme?: string, userId?: string | null) =>
+  rewardRequest<RatedBoard>('/puzzles/board/continue', { board_id: boardId, theme }, userId);

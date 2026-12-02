@@ -1,6 +1,9 @@
 import { getApiUrl } from "@/constants/urls";
 import { supabase } from "@/api/SupabaseClient";
 import { trackCompletion } from "@/utils/pendingCompletion";
+import type { RatedBoard } from "./BoardReward";
+
+type SavedAttempt = { board?: RatedBoard };
 
 export interface CompletedPuzzleData {
     studentid: string;
@@ -14,13 +17,13 @@ export interface CompletedPuzzleData {
 }
 
 /** Saves a result. Screens that reload rating or coins wait for it via `waitForPendingCompletion`. */
-export function postCompletedPuzzle(data: CompletedPuzzleData): Promise<unknown> {
+export function postCompletedPuzzle(data: CompletedPuzzleData): Promise<SavedAttempt> {
     const save = sendCompletedPuzzle(data);
     trackCompletion(save);
     return save;
 }
 
-async function sendCompletedPuzzle(data: CompletedPuzzleData): Promise<unknown> {
+async function sendCompletedPuzzle(data: CompletedPuzzleData): Promise<SavedAttempt> {
     try {
         const payload = {
             studentid: data.studentid,

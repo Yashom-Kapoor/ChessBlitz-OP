@@ -74,6 +74,7 @@ export default function DemoPuzzle() {
     const requestedPuzzleId = typeof puzzleParam === 'string' ? puzzleParam : undefined;
     const puzzleBoard = usePuzzleBoard();
     const completeBoardPuzzle = puzzleBoard?.complete;
+    const confirmBoardCompletion = puzzleBoard?.confirmCompletion;
     const undoBoardCompletion = puzzleBoard?.undoCompletion;
     const router = useRouter();
 
@@ -254,7 +255,7 @@ export default function DemoPuzzle() {
                     throw new Error('Sign in to save this puzzle.');
                 }
 
-                await postCompletedPuzzle({
+                const saved = await postCompletedPuzzle({
                     studentid: user.id,
                     boardId,
                     puzzleid: String(currentPuzzle.puzzleid),
@@ -264,6 +265,7 @@ export default function DemoPuzzle() {
                     redosUsed,
                     completed: true,
                 });
+                if (saved?.board) confirmBoardCompletion?.(saved.board);
             } catch (submitError) {
                 if (boardId) undoBoardCompletion?.(boardId, currentPuzzle.puzzleid);
                 console.error('Failed to submit puzzle completion:', submitError);
@@ -278,7 +280,7 @@ export default function DemoPuzzle() {
             router.dismissTo('/(tabs)/puzzles');
         }
     }, [currentPuzzle, elapsedTime, hintsUsed, puzzleCompleted, redosUsed, undosUsed,
-        completeBoardPuzzle, undoBoardCompletion, requestedPuzzleId, boardSession, router]);
+        completeBoardPuzzle, confirmBoardCompletion, undoBoardCompletion, requestedPuzzleId, boardSession, router]);
 
     const initializePuzzle = (puzzle: PuzzleData) => {
         const nextMoves = splitMoves(puzzle.moves);

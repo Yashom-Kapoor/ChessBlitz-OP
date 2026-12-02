@@ -2,14 +2,15 @@ import React, { act } from 'react';
 import { create, ReactTestRenderer } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { boardStorageKey, PuzzleBoardProvider, usePuzzleBoard } from '../PuzzleBoardContext';
-import { claimBoardReward, openRatedBoard, RatedBoard } from '@/api/BoardReward';
+import { advanceRatedBoard, claimBoardReward, openRatedBoard, RatedBoard } from '@/api/BoardReward';
 
-jest.mock('@/api/BoardReward', () => ({ openRatedBoard: jest.fn(), claimBoardReward: jest.fn() }));
+jest.mock('@/api/BoardReward', () => ({ openRatedBoard: jest.fn(), claimBoardReward: jest.fn(), advanceRatedBoard: jest.fn() }));
 let root: ReactTestRenderer;
 let context: NonNullable<ReturnType<typeof usePuzzleBoard>>;
 function Consumer() { context = usePuzzleBoard()!; return null; }
 const render = (key = 'alice') => <PuzzleBoardProvider key={key} userId={key}><Consumer /></PuzzleBoardProvider>;
 const first: RatedBoard = { id: 'server-id', themes: ['pin'], useDraw: true, completedIds: [],
+  prize: null, boostsRemaining: 0, focusRequired: false, drawOdds: {},
   puzzleIds: Array.from({ length: 9 }, (_, i) => 'p'+i), pieceThemes: Array(9).fill('pin') };
 beforeEach(async () => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -72,10 +73,32 @@ test('failed saves reopen pieces and only nine distinct matching solves enable a
   (claimBoardReward as jest.Mock).mockRejectedValueOnce(new Error('offline'));
   await act(async () => { await expect(context.claim()).rejects.toThrow('offline'); });
   expect(context.board?.completedIds).toEqual(first.puzzleIds);
-  await act(async () => { await Promise.all([context.claim(false), context.claim(false)]); });
+  const finished: RatedBoard = { ...first, completedIds: first.puzzleIds, focusRequired: true, prize: { kind: 'theme_focus' } };
+  (openRatedBoard as jest.Mock).mockResolvedValue(finished);
+  await act(async () => { await Promise.all([context.claim(), context.claim()]); });
   expect(claimBoardReward).toHaveBeenCalledTimes(2);
-  expect(context.board?.claimed).toBe(true);
-  expect(openRatedBoard).toHaveBeenCalledTimes(1);
+  expect(context.board?.prize).toEqual(finished.prize);
   await act(async () => { context.ensure(); });
-  expect(openRatedBoard).toHaveBeenCalledTimes(2);
+  expect(advanceRatedBoard).not.toHaveBeenCalled();
+  (advanceRatedBoard as jest.Mock).mockRejectedValueOnce(new Error('Too few matching puzzles.'));
+  await act(async () => { await expect(context.advance('skewer')).rejects.toThrow('Too few'); });
+  expect(context.board?.focusRequired).toBe(true);
+  (advanceRatedBoard as jest.Mock).mockResolvedValue({ ...first, id: 'next', themes: ['fork'] });
+  await act(async () => { await context.advance('fork'); });
+  expect(advanceRatedBoard).toHaveBeenLastCalledWith(first.id, 'fork', 'alice');
+  expect(context.board?.id).toBe('next');
+});
+
+test('a saved ninth solve and a fresh launch both expose the same already-applied boost', async () => {
+  await act(async () => { context.ensure(); });
+  const finished: RatedBoard = { ...first, completedIds: first.puzzleIds, prize: { kind: 'rating_boost' }, boostsRemaining: 1 };
+  await act(async () => { context.confirmCompletion(finished); context.confirmCompletion(first); });
+  expect(context.board).toMatchObject({ claimed: true, prize: finished.prize, boostsRemaining: 1 });
+  await act(async () => { root.unmount(); });
+  (openRatedBoard as jest.Mock).mockResolvedValue(finished);
+  await act(async () => { root = create(render()); });
+  await act(async () => { context.ensure(); });
+  await act(async () => { await expect(context.claim()).resolves.toEqual(finished.prize); });
+  expect(claimBoardReward).not.toHaveBeenCalled();
+  expect(context.board?.boostsRemaining).toBe(1);
 });
