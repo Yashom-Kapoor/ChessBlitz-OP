@@ -14,7 +14,7 @@ type Standings = {
 export default function ClassroomScreen() {
   const router = useRouter();
   const { authUserId } = useUser();
-  const [period, setPeriod] = useState<LeaderboardPeriod>('weekly');
+  const [period, setPeriod] = useState<LeaderboardPeriod>('overall');
   const [standings, setStandings] = useState<Standings | null>(null);
   const requestVersion = useRef(0);
 

@@ -47,10 +47,10 @@ function Podium({ players, scale }: { players: Player[]; scale: number }) {
         if (!player) return <View key={rank} style={styles.podiumColumn} />;
         return (
           <View key={rank} accessible accessibilityLabel={standing(player)} style={styles.podiumColumn}>
-            <Text numberOfLines={1} style={[styles.podiumName, { fontSize: 12 * scale }]}>{displayName(player)}</Text>
+            <Text numberOfLines={1} style={[styles.podiumName, { fontSize: 13 * scale }]}>{displayName(player)}</Text>
             <Score value={player.rating} size={19 * scale} />
             <View style={{ marginTop: 5 * scale }}>
-              <Avatar name={player.name} uri={player.avatarUrl} size={48 * scale} />
+              <Avatar name={player.name} uri={player.avatarUrl} size={64 * scale} />
             </View>
             <View style={[styles.step, { height: podiumHeight[rank] * scale, borderRadius: 9 * scale,
               backgroundColor: rank === 1 ? '#FAEE7C' : '#EDEAC0' }]}>
@@ -117,7 +117,7 @@ export default function Leaderboard({ period, onPeriodChange, classroom, onEnrol
           <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { fontSize: 24 * scale }]}>{title}</Text>
         </View>
         <View style={[styles.switchTrack, { marginBottom: 12 * scale }]} accessibilityRole="tablist">
-          {(['weekly', 'overall'] as const).map(option => (
+          {(['overall', 'weekly'] as const).map(option => (
             <Pressable key={option} accessibilityRole="tab" accessibilityState={{ selected: period === option }}
               hitSlop={{ top: 5, bottom: 5 }} onPress={() => onPeriodChange(option)}
               style={[styles.switchOption, { minHeight: 32 * scale, minWidth: 76 * scale }, period === option && styles.selected]}>
@@ -152,10 +152,10 @@ export default function Leaderboard({ period, onPeriodChange, classroom, onEnrol
           </>
         }
         renderItem={({ item }) => (
-          <View accessible accessibilityLabel={standing(item)} style={[styles.listRow, { minHeight: 39 * scale, paddingHorizontal: 5 * scale }]}>
+          <View accessible accessibilityLabel={standing(item)} style={[styles.listRow, { minHeight: 52 * scale, paddingHorizontal: 5 * scale }]}>
             <Text style={[styles.bold, { width: 34 * scale, fontSize: 19 * scale }]}>{item.rank}</Text>
-            <Avatar name={item.name} uri={item.avatarUrl} size={24 * scale} />
-            <Text numberOfLines={1} style={[styles.rowName, { fontSize: 12 * scale, marginLeft: 16 * scale }]}>{displayName(item)}</Text>
+            <Avatar name={item.name} uri={item.avatarUrl} size={40 * scale} />
+            <Text numberOfLines={1} style={[styles.rowName, { fontSize: 13 * scale, marginLeft: 12 * scale }]}>{displayName(item)}</Text>
             <Score value={item.rating} size={13 * scale} />
           </View>
         )}
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   headerLine: { width: '100%', maxWidth: 720, alignSelf: 'center', justifyContent: 'center', alignItems: 'center' },
   back: { position: 'absolute', bottom: 0, minWidth: 44, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   title: { maxWidth: '68%', fontFamily: 'Nunito', fontWeight: '800', color: white },
-  content: { width: '83.3333%', maxWidth: 600, alignSelf: 'center' },
+  content: { width: '88%', maxWidth: 640, alignSelf: 'center' },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   headingGroup: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 3 },
   inline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
