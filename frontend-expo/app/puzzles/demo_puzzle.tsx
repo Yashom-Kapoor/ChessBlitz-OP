@@ -72,7 +72,9 @@ export default function DemoPuzzle() {
     // Board pieces open their assigned ID; with no params the random loader still works.
     const { puzzle: puzzleParam, boardSession } = useLocalSearchParams();
     const requestedPuzzleId = typeof puzzleParam === 'string' ? puzzleParam : undefined;
-    const completeBoardPuzzle = usePuzzleBoard()?.complete;
+    const puzzleBoard = usePuzzleBoard();
+    const completeBoardPuzzle = puzzleBoard?.complete;
+    const undoBoardCompletion = puzzleBoard?.undoCompletion;
     const router = useRouter();
 
     const chessboardRef = useRef<any>(null);
@@ -241,6 +243,7 @@ export default function DemoPuzzle() {
 
         completionSubmittedRef.current = true;
 
+        const boardId = typeof boardSession === 'string' && requestedPuzzleId === currentPuzzle.puzzleid ? boardSession : undefined;
         const submitCompletion = async () => {
             try {
                 const {
@@ -248,11 +251,12 @@ export default function DemoPuzzle() {
                 } = await supabase.auth.getUser();
 
                 if (!user?.id) {
-                    return;
+                    throw new Error('Sign in to save this puzzle.');
                 }
 
                 await postCompletedPuzzle({
                     studentid: user.id,
+                    boardId,
                     puzzleid: String(currentPuzzle.puzzleid),
                     timeElapsed: elapsedTime,
                     hintsUsed,
@@ -261,6 +265,7 @@ export default function DemoPuzzle() {
                     completed: true,
                 });
             } catch (submitError) {
+                if (boardId) undoBoardCompletion?.(boardId, currentPuzzle.puzzleid);
                 console.error('Failed to submit puzzle completion:', submitError);
             }
         };
@@ -273,7 +278,7 @@ export default function DemoPuzzle() {
             router.dismissTo('/(tabs)/puzzles');
         }
     }, [currentPuzzle, elapsedTime, hintsUsed, puzzleCompleted, redosUsed, undosUsed,
-        completeBoardPuzzle, requestedPuzzleId, boardSession, router]);
+        completeBoardPuzzle, undoBoardCompletion, requestedPuzzleId, boardSession, router]);
 
     const initializePuzzle = (puzzle: PuzzleData) => {
         const nextMoves = splitMoves(puzzle.moves);

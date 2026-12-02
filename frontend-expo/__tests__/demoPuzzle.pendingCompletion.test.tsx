@@ -3,13 +3,13 @@ import React, { act } from 'react';
 import { create, ReactTestRenderer } from 'react-test-renderer';
 import DemoPuzzle from '@/app/puzzles/demo_puzzle';
 import { PuzzleBoardProvider, usePuzzleBoard } from '@/context/PuzzleBoardContext';
-import { fetchRandomPuzzleSet } from '@/api/RandomPuzzleSet';
+import { openRatedBoard } from '@/api/BoardReward';
 import { waitForPendingCompletion } from '@/utils/pendingCompletion';
 import { PUZZLES, fakeBoard, toSupabasePuzzle } from '@/test-utils/puzzleScreen';
 
 // Returning to the board refetches ratings straight away. That refetch has to wait for the save,
 // even while the save is still looking up the signed-in user.
-jest.mock('@/api/RandomPuzzleSet', () => ({ fetchRandomPuzzleSet: jest.fn() }));
+jest.mock('@/api/BoardReward', () => ({ openRatedBoard: jest.fn() }));
 let root: ReactTestRenderer;
 let context: NonNullable<ReturnType<typeof usePuzzleBoard>>;
 let params: Record<string, string>;
@@ -29,7 +29,7 @@ beforeEach(async () => {
   jest.spyOn(jest.requireMock('expo-router'), 'useLocalSearchParams').mockImplementation(() => params);
   fakeBoard.puzzle = toSupabasePuzzle(PUZZLES[0]);
   const ids = [fakeBoard.puzzle.puzzleid, ...Array.from({ length: 8 }, (_, i) => `other-${i}`)];
-  (fetchRandomPuzzleSet as jest.Mock).mockResolvedValue(ids.map(id => ({ id, theme: 'fork' })));
+  (openRatedBoard as jest.Mock).mockResolvedValue({ id: 'board-1', puzzleIds: ids, completedIds: [], pieceThemes: ids.map(() => 'fork'), themes: ['fork'], useDraw: true });
   await act(async () => { root = create(tree()); });
   await act(async () => { context.ensure(); });
   params = { puzzle: fakeBoard.puzzle.puzzleid, boardSession: context.board!.id };

@@ -7,10 +7,9 @@ import PuzzlesScreen, { RATED_BOARD_COLOR, RATED_PUZZLES_SUBTITLE, RATED_PUZZLES
 import ThemePuzzleGrid from '@/components/puzzles/ThemePuzzleGrid';
 import ThemeRatingsList, { LOCKED_DESATURATION } from '@/components/puzzles/ThemeRatingsList';
 import { PuzzleBoardProvider, usePuzzleBoard } from '@/context/PuzzleBoardContext';
-import { fetchRandomPuzzleSet } from '@/api/RandomPuzzleSet';
 import { DEFAULT_UNLOCKED_THEMES, desaturate, PUZZLE_THEMES } from '@/constants/PuzzleThemes';
 import { getMyRatings } from '@/api/Ratings';
-import { claimBoardReward } from '@/api/BoardReward';
+import { claimBoardReward, openRatedBoard } from '@/api/BoardReward';
 
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
 let mockParams: Record<string, string> = {};
@@ -24,8 +23,7 @@ jest.mock('expo-router', () => ({
 jest.mock('@/hooks/useIsTablet', () => ({ useIsTablet: () => mockIsTablet }));
 jest.mock('@/api/Ratings', () => ({ ...jest.requireActual('@/api/Ratings'), getMyRatings: jest.fn() }));
 jest.mock('@/api/SupabaseClient', () => ({ supabase: {} }));
-jest.mock('@/api/RandomPuzzleSet', () => ({ fetchRandomPuzzleSet: jest.fn() }));
-jest.mock('@/api/BoardReward', () => ({ ...jest.requireActual('@/api/BoardReward'), claimBoardReward: jest.fn() }));
+jest.mock('@/api/BoardReward', () => ({ ...jest.requireActual('@/api/BoardReward'), claimBoardReward: jest.fn(), openRatedBoard: jest.fn() }));
 const mockLoadShop = jest.fn(async () => {});
 jest.mock('@/context/ShopContext', () => ({ useShop: () => ({ loadShop: mockLoadShop }) }));
 jest.mock('@/constants/urls', () => ({ getApiUrl: jest.fn() }));
@@ -51,10 +49,12 @@ beforeEach(() => {
   mockIsTablet = false;
   draw = 0;
   (getMyRatings as jest.Mock).mockResolvedValue({ fork: 1432, pin: 0, backrankmate: 1234 });
-  (claimBoardReward as jest.Mock).mockResolvedValue(2000);
-  (fetchRandomPuzzleSet as jest.Mock).mockImplementation(async () => {
+  (claimBoardReward as jest.Mock).mockResolvedValue({ kind: 'blitz', amount: 1000 });
+  (openRatedBoard as jest.Mock).mockImplementation(async () => {
     draw += 1;
-    return Array.from({ length: 9 }, (_, i) => ({ id: `draw${draw}-${i}`, theme: PUZZLE_THEMES[i].key }));
+    return { id: `board-${draw}`, useDraw: false, themes: DEFAULT_UNLOCKED_THEMES, completedIds: [],
+      pieceThemes: PUZZLE_THEMES.slice(0, 9).map(theme => theme.key),
+      puzzleIds: Array.from({ length: 9 }, (_, i) => `draw${draw}-${i}`) };
   });
 });
 afterEach(async () => { await act(async () => { root?.unmount(); }); });
@@ -63,8 +63,8 @@ test('the tab leads with the Rated Puzzles board drawn from every unlocked theme
   await act(async () => { root = create(tab()); });
   expect(texts()).toEqual(expect.arrayContaining([RATED_PUZZLES_TITLE, RATED_PUZZLES_SUBTITLE, 'Puzzle Ratings']));
   expect(texts()).not.toContain('Practice Puzzle');
-  expect(fetchRandomPuzzleSet).toHaveBeenCalledTimes(1);
-  expect(fetchRandomPuzzleSet).toHaveBeenCalledWith(DEFAULT_UNLOCKED_THEMES, []);
+  expect(openRatedBoard).toHaveBeenCalledTimes(1);
+  expect(openRatedBoard).toHaveBeenCalledWith(undefined, null);
   expect(root.root.findByType(ThemePuzzleGrid).props).toMatchObject({ color: RATED_BOARD_COLOR, title: 'Rated' });
   expect(pieces()).toHaveLength(9);
   for (const [index, piece] of pieces().entries()) {
@@ -78,7 +78,7 @@ test('the tab leads with the Rated Puzzles board drawn from every unlocked theme
 test('returning to the tab keeps the same board instead of drawing a new one', async () => {
   await act(async () => { root = create(tab()); });
   await act(async () => { root.update(tab()); });
-  expect(fetchRandomPuzzleSet).toHaveBeenCalledTimes(1);
+  expect(openRatedBoard).toHaveBeenCalledTimes(1);
 });
 
 test('solved pieces are checked and disabled, and claiming 1000 blitz appears only after all nine', async () => {
@@ -103,7 +103,7 @@ test('solved pieces are checked and disabled, and claiming 1000 blitz appears on
   await act(async () => { claim.props.onPress(); });
   expect(claimBoardReward).toHaveBeenCalledTimes(1);
   expect(mockLoadShop).toHaveBeenCalledTimes(1);
-  expect(fetchRandomPuzzleSet).toHaveBeenLastCalledWith(DEFAULT_UNLOCKED_THEMES, first.puzzleIds);
+  expect(claimBoardReward).toHaveBeenCalledWith(first.id, null);
   expect(pieces().every(piece => !piece.props.disabled)).toBe(true);
   expect(fills()).toEqual(colors);
   expect(button('Claim 1000 blitz')).toBeUndefined();
@@ -118,11 +118,11 @@ test('a failed claim shows a friendly message and keeps the claim button', async
   expect(texts()).toContain("Couldn't claim your blitz. Try again!");
   expect(mockLoadShop).not.toHaveBeenCalled();
   expect(button('Claim 1000 blitz')!.props.disabled).toBe(false);
-  expect(fetchRandomPuzzleSet).toHaveBeenCalledTimes(1);
+  expect(openRatedBoard).toHaveBeenCalledTimes(1);
 });
 
 test('loading errors offer retry without showing selectable empty pieces', async () => {
-  (fetchRandomPuzzleSet as jest.Mock).mockRejectedValueOnce(new Error('Server unavailable'));
+  (openRatedBoard as jest.Mock).mockRejectedValueOnce(new Error('Server unavailable'));
   await act(async () => { root = create(tab()); });
   expect(pieces()).toHaveLength(0);
   expect(texts()).toContain('Server unavailable');

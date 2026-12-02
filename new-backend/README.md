@@ -80,6 +80,28 @@ Apply `supabase/migrations/20261201000100_weekly_classroom_leaderboard.sql` when
 since Monday at 00:00 UTC. Only classmates with an attempt in that window appear. An unenrolled player receives
 `{"classroom": null, "rankings": []}`. Overall standings continue to use each player's current rating across all classrooms.
 
+## Rated board rewards
+
+Apply `supabase/migrations/20261202000100_puzzle_reward_inventory.sql` after the existing rating
+and puzzle-set migrations. Release the board-aware API and Expo client together. The migration
+keeps the existing 1,000-Blitz offer for newly issued boards until the reward design is approved
+and the corresponding client ships. To enable draws for subsequent boards, the database owner
+runs `update puzzle_rewards.settings set draws_enabled = true where singleton;`. Each board keeps
+the offer it was issued with. The hosted database is managed separately from this branch.
+
+| Request | Behavior |
+|---|---|
+| `POST /puzzles/board` | Resume the player's open board or issue nine puzzles. The Expo client can supply its pre-upgrade saved board once. The server checks old solves against recorded attempts. |
+| `POST /puzzles/completed` | Include `board_id` when solving an assigned puzzle. A retry of a saved solve returns its recorded gain. Lesson and standalone attempts still work without a board ID. |
+| `POST /puzzles/board-reward` | Send `{"board_id":"<uuid>"}` after nine recorded solves. Retries return the original prize. |
+| `GET /shop/inventory` | Read balances, item counts, active boost, queued tactic, owned boards, unlocked tactics, percentage odds, last prize and inventory version. |
+| `POST /shop/inventory/activate` | Send `{"item":"rating_boost","version":3}` or `{"item":"theme_focus","theme":"fork","version":3}` with the version just read. A null focus theme clears the selection. Refresh after a conflict. |
+
+The 2× boost applies once to a positive overall gain on a rated board. Theme Focus is charged
+only when a full board is created. The same nine puzzles resume across devices. A reveal screen
+can call `claim(false)`, let the player pick a tactic or save the item, then call `ensure()`
+to open the next board.
+
 ## Working with Supabase queries
 
 `.single()` **raises** when a query matches zero rows, which surfaces as a `500`. Use

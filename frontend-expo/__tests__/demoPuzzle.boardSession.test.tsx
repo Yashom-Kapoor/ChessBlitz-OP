@@ -4,10 +4,10 @@ import { create, ReactTestRenderer } from 'react-test-renderer';
 import { Chess } from 'chess.js';
 import DemoPuzzle from '@/app/puzzles/demo_puzzle';
 import { PuzzleBoardProvider, usePuzzleBoard } from '@/context/PuzzleBoardContext';
-import { fetchRandomPuzzleSet } from '@/api/RandomPuzzleSet';
+import { openRatedBoard } from '@/api/BoardReward';
 import { PUZZLES, fakeBoard, toSupabasePuzzle } from '@/test-utils/puzzleScreen';
 
-jest.mock('@/api/RandomPuzzleSet', () => ({ fetchRandomPuzzleSet: jest.fn() }));
+jest.mock('@/api/BoardReward', () => ({ openRatedBoard: jest.fn() }));
 let root: ReactTestRenderer;
 let context: NonNullable<ReturnType<typeof usePuzzleBoard>>;
 const dismissTo = jest.fn();
@@ -24,7 +24,7 @@ beforeEach(async () => {
   jest.spyOn(jest.requireMock('expo-router'), 'useRouter').mockReturnValue({ dismissTo });
   fakeBoard.puzzle = toSupabasePuzzle(PUZZLES[0]);
   const ids = [fakeBoard.puzzle.puzzleid, ...Array.from({ length: 8 }, (_, i) => `other-${i}`)];
-  (fetchRandomPuzzleSet as jest.Mock).mockResolvedValue(ids.map(id => ({ id, theme: 'fork' })));
+  (openRatedBoard as jest.Mock).mockResolvedValue({ id: 'board-1', puzzleIds: ids, completedIds: [], pieceThemes: ids.map(() => 'fork'), themes: ['fork'], useDraw: true });
   await act(async () => { root = create(tree()); });
   await act(async () => { context.ensure(); });
   params = { puzzle: fakeBoard.puzzle.puzzleid, boardSession: context.board!.id };
@@ -62,7 +62,7 @@ test('only a solved puzzle checks its piece and returns to the Puzzles tab, whil
   expect(dismissTo).toHaveBeenCalledTimes(1);
   expect(dismissTo).toHaveBeenCalledWith('/(tabs)/puzzles');
   expect(submit).toHaveBeenCalledTimes(1);
-  expect(submit).toHaveBeenCalledWith(expect.objectContaining({ puzzleid: fakeBoard.puzzle.puzzleid, completed: true }));
+  expect(submit).toHaveBeenCalledWith(expect.objectContaining({ puzzleid: fakeBoard.puzzle.puzzleid, completed: true, boardId: context.board!.id }));
   await wait();
   expect(dismissTo).toHaveBeenCalledTimes(1);
 });

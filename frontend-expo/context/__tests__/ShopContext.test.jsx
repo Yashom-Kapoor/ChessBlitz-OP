@@ -1,9 +1,11 @@
 import React, { act } from 'react';
 import { create } from 'react-test-renderer';
 import { ShopProvider, useShop } from '../ShopContext';
+import { getPuzzleInventory, activatePuzzleItem } from '@/api/BoardReward';
 import { getShopData } from '@/api/HandleShop';
 
 let mockUserId = 'alice';
+jest.mock('@/api/BoardReward', () => ({ getPuzzleInventory: jest.fn(), activatePuzzleItem: jest.fn() }));
 jest.mock('../UserContext', () => ({ useUser: () => ({ authUserId: mockUserId }) }));
 jest.mock('@/api/HandleShop', () => ({ getShopData: jest.fn(), getShopPrices: jest.fn() }));
 let root, context;
@@ -12,6 +14,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   mockUserId = 'alice';
+  getPuzzleInventory.mockResolvedValue({ version: 1, boosts: 2 });
   getShopData.mockResolvedValue({ currency: 100, winter: true });
   await act(async () => { root = create(<ShopProvider><Probe /></ShopProvider>); });
   await act(async () => { await context.loadShop(); });
@@ -36,4 +39,14 @@ test('switching accounts starts with empty account data', async () => {
   getShopData.mockResolvedValue({ currency: 5, winter: false });
   await act(async () => { await context.loadShop(); });
   expect(context.currency).toBe(5);
+});
+
+test('a slower inventory refresh cannot replace a newly activated item', async () => {
+  let finish;
+  getPuzzleInventory.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const pending = context.loadInventory();
+  activatePuzzleItem.mockResolvedValue({ version: 2, boosts: 1, boost_active: true });
+  await act(async () => { await context.activateItem({ item: 'rating_boost' }, 1); });
+  await act(async () => { finish({ version: 1, boosts: 2 }); await pending; });
+  expect(context.inventory).toEqual({ version: 2, boosts: 1, boost_active: true });
 });

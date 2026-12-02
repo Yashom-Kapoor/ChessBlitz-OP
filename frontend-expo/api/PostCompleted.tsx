@@ -4,6 +4,7 @@ import { trackCompletion } from "@/utils/pendingCompletion";
 
 export interface CompletedPuzzleData {
     studentid: string;
+    boardId?: string;
     puzzleid: string;
     completed: boolean;
     timeElapsed?: number; // seconds
@@ -23,6 +24,7 @@ async function sendCompletedPuzzle(data: CompletedPuzzleData): Promise<unknown> 
     try {
         const payload = {
             studentid: data.studentid,
+            ...(data.boardId ? { board_id: data.boardId } : {}),
             puzzleid: data.puzzleid,
             completed: data.completed,
             ...(data.timeElapsed !== undefined ? { time_elapsed: data.timeElapsed } : {}),

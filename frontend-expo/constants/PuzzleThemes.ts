@@ -20,10 +20,7 @@ export function firstUnlockedTheme(tags: unknown, unlocked: readonly string[]): 
 
 export const PUZZLE_THEME_TEXT_COLOR = '#FFFFFF';
 
-/**
- * Themes a player can get on the Rated Puzzles board. Unlocking isn't designed yet, so everything
- * starts unlocked; `useUnlockedThemes` is the one place that will read real unlock data later.
- */
+/** The ten starting tactics. The inventory also lists tactics won on rated boards. */
 export const DEFAULT_UNLOCKED_THEMES: readonly string[] = PUZZLE_THEMES.map(theme => theme.key);
 
 const channels = (hex: string) => [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
