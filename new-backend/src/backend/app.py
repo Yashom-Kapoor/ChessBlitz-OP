@@ -666,28 +666,91 @@ def completed_puzzle_route():
 lessons = [
     {
         'id': 1,
-        'slug': 'skewer',
-        'puzzleTheme': 'skewer',
-        'name': 'Skewer',
-        'desc': 'Learn how to attack a valuable piece so the one behind it hangs — classic skewer tactics.',
+        'slug': 'fork',
+        'puzzleTheme': 'fork',
+        'name': 'Fork',
+        'desc': 'When one move hits two pieces at once.',
         'content': '',
         'icon': 'default'
     },
     {
         'id': 2,
-        'slug': 'back_rank_mate',
-        'puzzleTheme': 'backRankMate',
-        'name': 'Back Rank Mate',
-        'desc': 'Trap the king on the back rank and deliver mate when it has nowhere to run.',
+        'slug': 'pin',
+        'puzzleTheme': 'pin',
+        'name': 'Pin',
+        'desc': 'When a piece cannot move without losing more.',
         'content': '',
         'icon': 'default'
     },
     {
         'id': 3,
+        'slug': 'promotion',
+        'puzzleTheme': 'promotion',
+        'name': 'Promotion',
+        'desc': 'When a pawn reaches the end and becomes powerful.',
+        'content': '',
+        'icon': 'default'
+    },
+    {
+        'id': 4,
+        'slug': 'skewer',
+        'puzzleTheme': 'skewer',
+        'name': 'Skewer',
+        'desc': 'When you are stuck defending another piece.',
+        'content': '',
+        'icon': 'default'
+    },
+    {
+        'id': 5,
+        'slug': 'back_rank_mate',
+        'puzzleTheme': 'backRankMate',
+        'name': 'Back Rank Mate',
+        'desc': 'When the king is trapped behind a wall.',
+        'content': '',
+        'icon': 'default'
+    },
+    {
+        'id': 6,
+        'slug': 'discovered_attack',
+        'puzzleTheme': 'discoveredAttack',
+        'name': 'Discovered Attack',
+        'desc': 'When stepping aside reveals a hidden attack.',
+        'content': '',
+        'icon': 'default'
+    },
+    {
+        'id': 7,
+        'slug': 'trapped_piece',
+        'puzzleTheme': 'trappedPiece',
+        'name': 'Trapped Piece',
+        'desc': 'When a piece has nowhere safe to run.',
+        'content': '',
+        'icon': 'default'
+    },
+    {
+        'id': 8,
+        'slug': 'removing_defender',
+        'puzzleTheme': 'capturingDefender',
+        'name': 'Removing the Defender',
+        'desc': 'When you take away the piece keeping another safe.',
+        'content': '',
+        'icon': 'default'
+    },
+    {
+        'id': 9,
+        'slug': 'smothered_mate',
+        'puzzleTheme': 'smotheredMate',
+        'name': 'Smothered Mate',
+        'desc': 'When the king is crushed by his own pieces.',
+        'content': '',
+        'icon': 'default'
+    },
+    {
+        'id': 10,
         'slug': 'zugzwang',
         'puzzleTheme': 'zugzwang',
         'name': 'Zugzwang',
-        'desc': 'Force your opponent to move when every option makes their position worse.',
+        'desc': 'When every choice ends badly.',
         'content': '',
         'icon': 'default'
     },
