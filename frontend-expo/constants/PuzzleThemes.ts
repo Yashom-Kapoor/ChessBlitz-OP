@@ -1,15 +1,28 @@
+import { definitionForThemeKey } from './Definitions';
+
 // Keys match the existing Lichess tags and Ratings columns.
+// Descriptions come from THEME_DEFINITIONS (kid-friendly When… lines).
 export const PUZZLE_THEMES = [
-  { title: 'Fork', key: 'fork', color: '#FF6B4A', description: 'Attack two or more pieces with a single move.' },
-  { title: 'Pin', key: 'pin', color: '#14B89A', description: 'Hold a piece in place by threatening something behind it.' },
-  { title: 'Promotion', key: 'promotion', color: '#FFB020', description: 'Reach the last rank and turn a pawn into a stronger piece.' },
-  { title: 'Skewer', key: 'skewer', color: '#FF8A1F', description: 'Force a valuable piece to move and expose the piece behind it.' },
-  { title: 'Back Rank', key: 'backRankMate', color: '#4C6EF5', description: 'Checkmate a king trapped behind its own pawns.' },
-  { title: 'Discovered Attack', key: 'discoveredAttack', color: '#2D9CFF', description: 'Move one piece to reveal an attack from another.' },
-  { title: 'Trapped Piece', key: 'trappedPiece', color: '#9B5DE5', description: 'Win a piece that has no safe square to escape to.' },
-  { title: 'Removing Defender', key: 'capturingDefender', color: '#FF4D8D', description: 'Remove a defending piece to make another target vulnerable.' },
-  { title: 'Smothered Mate', key: 'smotheredMate', color: '#00B377', description: 'Deliver checkmate with a knight when the king is boxed in.' },
-  { title: 'Zugzwang', key: 'zugzwang', color: '#00A3E0', description: 'Find a position where every move makes the opponent worse off.' },
+  { title: 'Fork', key: 'fork', color: '#FF6B4A', description: definitionForThemeKey('fork')! },
+  { title: 'Pin', key: 'pin', color: '#14B89A', description: definitionForThemeKey('pin')! },
+  { title: 'Promotion', key: 'promotion', color: '#FFB020', description: definitionForThemeKey('promotion')! },
+  { title: 'Skewer', key: 'skewer', color: '#FF8A1F', description: definitionForThemeKey('skewer')! },
+  { title: 'Back Rank', key: 'backRankMate', color: '#4C6EF5', description: definitionForThemeKey('backRankMate')! },
+  {
+    title: 'Discovered Attack',
+    key: 'discoveredAttack',
+    color: '#2D9CFF',
+    description: definitionForThemeKey('discoveredAttack')!,
+  },
+  { title: 'Trapped Piece', key: 'trappedPiece', color: '#9B5DE5', description: definitionForThemeKey('trappedPiece')! },
+  {
+    title: 'Removing Defender',
+    key: 'capturingDefender',
+    color: '#FF4D8D',
+    description: definitionForThemeKey('capturingDefender')!,
+  },
+  { title: 'Smothered Mate', key: 'smotheredMate', color: '#00B377', description: definitionForThemeKey('smotheredMate')! },
+  { title: 'Zugzwang', key: 'zugzwang', color: '#00A3E0', description: definitionForThemeKey('zugzwang')! },
 ] as const;
 
 export type PuzzleTheme = (typeof PUZZLE_THEMES)[number];
