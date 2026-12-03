@@ -124,3 +124,30 @@ test('ignores stale profile loads and nickname saves for a previous account', as
   expect(context.userData.userId).toBe('bob');
   expect(context.userData.leaderboardName).toBeNull();
 });
+
+test('a saved puzzle shows the new rating and count at once, and only for that player', async () => {
+  const { announceCompletionSaved } = require('@/utils/pendingCompletion');
+  await act(async () => {
+    announceCompletionSaved({ userId: 'alice', rating: 1216, puzzlesCompleted: 4, themeRatings: {} });
+  });
+  expect(context.userData.overallRating).toBe('1216');
+  expect(context.userData.totalPuzzlesSolved).toBe('4');
+  expect(getCurrentUser).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    announceCompletionSaved({ userId: 'bob', rating: 900, puzzlesCompleted: 9, themeRatings: {} });
+  });
+  expect(context.userData.overallRating).toBe('1216');
+});
+
+test('a profile load that started before the save cannot put the old rating back', async () => {
+  const { announceCompletionSaved } = require('@/utils/pendingCompletion');
+  let completeLoad;
+  getCurrentUser.mockReturnValue(new Promise(resolve => { completeLoad = resolve; }));
+  const loading = context.loadUser();
+  await act(async () => {
+    announceCompletionSaved({ userId: 'alice', rating: 1216, puzzlesCompleted: 4, themeRatings: {} });
+  });
+  await act(async () => { completeLoad(user('alice')); await loading; });
+  expect(context.userData.overallRating).toBe('1216');
+});

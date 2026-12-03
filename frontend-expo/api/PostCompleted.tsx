@@ -1,6 +1,6 @@
 import { getApiUrl } from "@/constants/urls";
 import { supabase } from "@/api/SupabaseClient";
-import { trackCompletion } from "@/utils/pendingCompletion";
+import { announceCompletionSaved, trackCompletion } from "@/utils/pendingCompletion";
 
 export interface CompletedPuzzleData {
     studentid: string;
@@ -45,6 +45,23 @@ async function sendCompletedPuzzle(data: CompletedPuzzleData): Promise<unknown> 
 
         if (!response.ok) {
             throw new Error(result.error || 'Failed to post completed puzzle');
+        }
+
+        // Hand the new numbers to the screens, unless the player signed out or switched meanwhile.
+        const { data: { session: now } } = await supabase.auth.getSession();
+        if (now?.user.id === data.studentid) {
+            const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+            const themeRatings: Record<string, number> = {};
+            for (const [theme, rating] of Object.entries(result?.theme_ratings ?? {})) {
+                const value = finite(rating);
+                if (value !== undefined) themeRatings[theme] = value;
+            }
+            announceCompletionSaved({
+                userId: data.studentid,
+                rating: finite(result?.rating),
+                puzzlesCompleted: finite(result?.puzzles_completed),
+                themeRatings,
+            });
         }
 
         return result;

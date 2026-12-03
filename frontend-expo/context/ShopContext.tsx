@@ -37,13 +37,15 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     }
   }, [authUserId]);
 
-  const loadPrices = useCallback(async () => {
-    try {
-      const data = await getShopPrices();
-      setThemePrices(data);
-    } catch (error) {
+  // Prices are the same for every player and rarely change, so fetch them once, not on every
+  // tab visit. A failed fetch is retried on the next call.
+  const pricesRequest = useRef<Promise<void> | null>(null);
+  const loadPrices = useCallback(() => {
+    pricesRequest.current ??= getShopPrices().then(setThemePrices, error => {
+      pricesRequest.current = null;
       console.log('Error loading prices:', error);
-    }
+    });
+    return pricesRequest.current;
   }, []);
 
   return (

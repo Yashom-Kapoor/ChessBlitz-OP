@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { configureReanimatedLogger, ReanimatedLogLevel } from 'react-native-reanimated';
 import GlobalStyle from '@/context/GlobalStyle';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import backgroundImages from '@/context/Backgrounds';
+import { themeBackground } from '@/components/ThemeBackground';
 import { Themes } from '@/constants/Themes';
 import { AuthButton, AuthCard, AuthTitle } from '@/components/AuthForm';
 import { supabase } from '@/api/SupabaseClient';
@@ -61,7 +61,7 @@ export default function HomeScreen() {
 
   return (
     <ImageBackground
-      source={backgroundImages[theme.name] || null}
+      source={themeBackground(theme.name)}
       style={styles.contentContainer}
     >
       <Image source={require('@/assets/images/backgrounds/icon-full.png')} style={localStyles.backgroundImg} />

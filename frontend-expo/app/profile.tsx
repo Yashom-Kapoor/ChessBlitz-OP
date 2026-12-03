@@ -3,7 +3,7 @@ import Avatar from '@/components/Avatar';
 import ClassroomMembership from '@/components/profile/ClassroomMembership';
 import LeaderboardName from '@/components/profile/LeaderboardName';
 import { chooseProfilePhoto } from '@/utils/profilePhoto';
-import backgroundImages, { BackgroundContext } from '@/context/Backgrounds';
+import ThemeBackground from '@/components/ThemeBackground';
 import GlobalStyle from '@/context/GlobalStyle';
 import { useTheme } from '@/context/ThemeContext';
 import { useUser } from '@/context/UserContext';
@@ -294,7 +294,7 @@ export default function ProfileScreen() {
 
   return (
     <GestureHandlerRootView style={styles.contentContainer}>
-      <BackgroundContext theme={theme}>
+      <ThemeBackground>
         <ScrollView 
           contentContainerStyle={styles.scrollContainer}
           refreshControl={
@@ -459,7 +459,7 @@ export default function ProfileScreen() {
 
           <View style={localStyles.bottomSpacing} />
         </ScrollView>
-      </BackgroundContext>
+      </ThemeBackground>
     </GestureHandlerRootView>
   );
 }

@@ -28,3 +28,33 @@ export function waitForPendingCompletion(timeoutMs = PENDING_COMPLETION_TIMEOUT_
   const timeout = new Promise<void>(resolve => { timer = setTimeout(resolve, timeoutMs); });
   return Promise.race([pending, timeout]).finally(() => clearTimeout(timer));
 }
+
+/** The player's numbers after a save, straight from the save's response. */
+export type SavedCompletion = {
+  userId: string;
+  rating?: number;
+  puzzlesCompleted?: number;
+  /** Only the theme columns this puzzle changed. */
+  themeRatings: Record<string, number>;
+};
+
+const savedListeners = new Set<(saved: SavedCompletion) => void>();
+
+/**
+ * Hear about each finished save, so a screen can show the new rating at once instead of waiting
+ * for the save and then reloading. Listeners run before the save counts as finished.
+ */
+export function onCompletionSaved(listener: (saved: SavedCompletion) => void): () => void {
+  savedListeners.add(listener);
+  return () => { savedListeners.delete(listener); };
+}
+
+export function announceCompletionSaved(saved: SavedCompletion): void {
+  for (const listener of [...savedListeners]) {
+    try {
+      listener(saved);
+    } catch (error) {
+      console.warn('A saved-puzzle listener failed:', error);
+    }
+  }
+}

@@ -22,9 +22,14 @@ export default function TabLayout() {
     useCallback(() => {
       let active = true;
       // A just-solved puzzle may still be saving: show spinners, not the old blitz and elo, until it's in.
+      // The save hands back the new Elo (UserContext applies it), so the spinners stop when it
+      // finishes and the profile and shop refresh in the background.
       if (isCompletionPending()) setStatsUpdating(true);
       void waitForPendingCompletion()
-        .then(() => Promise.all([loadUser(), loadShop()]))
+        .then(() => {
+          if (active) setStatsUpdating(false);
+          return Promise.all([loadUser(), loadShop()]);
+        })
         .catch(() => undefined)
         .finally(() => { if (active) setStatsUpdating(false); });
       loadPrices();

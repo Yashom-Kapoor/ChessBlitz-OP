@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/api/User';
 import { uploadAvatar } from '@/api/Avatars';
 import { updateLeaderboardName } from '@/api/LeaderboardName';
 import { supabase } from '@/api/SupabaseClient';
+import { onCompletionSaved } from '@/utils/pendingCompletion';
 
 interface UserData {
   userId: string;
@@ -92,6 +93,18 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       requestVersion.current += 1;
     };
   }, [loadUser]);
+
+  // A saved puzzle returns the new rating and count, so show them without reloading the profile.
+  useEffect(() => onCompletionSaved(saved => {
+    if (currentUserId.current !== saved.userId) return;
+    if (saved.rating === undefined && saved.puzzlesCompleted === undefined) return;
+    requestVersion.current += 1;
+    setUserData(previous => previous.userId !== saved.userId ? previous : {
+      ...previous,
+      ...(saved.rating !== undefined ? { overallRating: String(saved.rating) } : {}),
+      ...(saved.puzzlesCompleted !== undefined ? { totalPuzzlesSolved: String(saved.puzzlesCompleted) } : {}),
+    });
+  }), []);
 
   const updateUserData = useCallback((updates: Partial<UserData>) => {
     requestVersion.current += 1;

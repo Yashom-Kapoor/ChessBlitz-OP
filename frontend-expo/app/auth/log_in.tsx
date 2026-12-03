@@ -1,6 +1,6 @@
 import { AuthButton, AuthCard, AuthField, AuthTitle } from "@/components/AuthForm";
 import { Themes } from "@/constants/Themes";
-import backgroundImages from "@/context/Backgrounds";
+import { themeBackground } from '@/components/ThemeBackground';
 import GlobalStyle from "@/context/GlobalStyle";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -80,7 +80,7 @@ export default function LogInScreen() {
 
     return (
         <ImageBackground
-            source={backgroundImages[theme.name] || null}
+            source={themeBackground(theme.name)}
             style={styles.contentContainer}
         >
             <Image source={require('@/assets/images/backgrounds/icon-full.png')} style={localStyles.backgroundImg} />

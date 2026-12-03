@@ -1,6 +1,6 @@
 import GlassBlurView from "@/components/GlassBlurView";
 import { loadLesson } from "@/components/lessons/Lessons";
-import { BackgroundContext } from "@/context/Backgrounds";
+import ThemeBackground from '@/components/ThemeBackground';
 import GlobalStyle from "@/context/GlobalStyle";
 import { useTheme } from "@/context/ThemeContext";
 import { useGlobalSearchParams, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
@@ -60,7 +60,7 @@ export default function Lesson() {
     if (content[page * 2 - 1] === '***PAGE***') {
         return (
             <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.background }}>
-                <BackgroundContext theme={theme}>
+                <ThemeBackground>
                     <ScrollView contentContainerStyle={{ ...styles.scrollContainer }}>
 
                         <Markdown style={{
@@ -105,7 +105,7 @@ export default function Lesson() {
                             </TouchableOpacity>
                         </View>
                     </ScrollView>
-                </BackgroundContext>
+                </ThemeBackground>
             </GestureHandlerRootView>
         );
     }

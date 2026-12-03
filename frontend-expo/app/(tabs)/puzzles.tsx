@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { getMyRatings, ThemeRatings } from '@/api/Ratings';
 import ThemeRatingsList from '@/components/puzzles/ThemeRatingsList';
 import ThemePuzzleGrid from '@/components/puzzles/ThemePuzzleGrid';
-import PageHeading from '@/components/PageHeading';
+import TabPage from '@/components/TabPage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { usePuzzleBoard } from '@/context/PuzzleBoardContext';
 import { useShop } from '@/context/ShopContext';
@@ -15,11 +13,10 @@ import { BLITZ_COLOR } from '@/constants/Blitz';
 import { useUnlockedThemes } from '@/hooks/useUnlockedThemes';
 import { darken } from '@/constants/PuzzleThemes';
 import { useTheme } from '@/context/ThemeContext';
-import { BackgroundContext } from '@/context/Backgrounds';
 import GlobalStyle from '@/context/GlobalStyle';
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { RATED_BOARD_COLOR, WHITE } from '@/constants/Colors';
-import { isCompletionPending, waitForPendingCompletion } from '@/utils/pendingCompletion';
+import { isCompletionPending, onCompletionSaved, waitForPendingCompletion } from '@/utils/pendingCompletion';
 
 
 // Copy is a first pass; the wording is still being worked out.
@@ -29,7 +26,6 @@ export const RATED_PUZZLES_SUBTITLE = 'These count! Each one you solve changes y
 export default function PuzzlesScreen() {
   const router = useRouter();
   const { theme } = useTheme();
-  const insets = useSafeAreaInsets();
   const isTablet = useIsTablet();
   const styles = GlobalStyle(theme, isTablet);
   const unlockedThemes = useUnlockedThemes();
@@ -59,14 +55,25 @@ export default function PuzzlesScreen() {
   const [ratings, setRatings] = useState<ThemeRatings | null>(null);
   const [ratingsUpdating, setRatingsUpdating] = useState(false);
 
-  // Refetch whenever the tab comes back into focus, so ratings update after solving a puzzle.
+  // A save returns the themes it changed: show those at once rather than after a reload.
+  useEffect(() => onCompletionSaved(({ themeRatings }) => {
+    if (Object.keys(themeRatings).length) setRatings(previous => ({ ...previous, ...themeRatings }));
+  }), []);
+
+  // Refetch whenever the tab comes back into focus, so ratings stay in step with the server.
   useFocusEffect(
     useCallback(() => {
       let active = true;
       // A just-solved puzzle may still be saving: show spinners, not the old ratings, until it's in.
+      // The save itself delivers the new ratings, so the spinners stop as soon as it finishes
+      // and the reload after it runs in the background.
       if (isCompletionPending()) setRatingsUpdating(true);
       waitForPendingCompletion()
-        .then(() => (active ? getMyRatings() : null))
+        .then(() => {
+          if (!active) return null;
+          setRatingsUpdating(false);
+          return getMyRatings();
+        })
         .then((data) => { if (active && data) setRatings(data); })
         .catch((error) => console.log('Error loading theme ratings:', error))
         .finally(() => { if (active) setRatingsUpdating(false); });
@@ -82,81 +89,68 @@ export default function PuzzlesScreen() {
   }];
 
   return (
-    <GestureHandlerRootView style={{ ...styles.contentContainer }}>
-      <BackgroundContext theme={theme}>
-        <ScrollView contentContainerStyle={{
-          paddingTop: isTablet ? 40 : 24,
-          paddingHorizontal: isTablet ? 36 : 20,
-          paddingBottom: insets.bottom + 40,
-        }}>
-          <View style={localStyles.content}>
-            <PageHeading tab="puzzles" title={RATED_PUZZLES_TITLE} subtitle={RATED_PUZZLES_SUBTITLE} />
-
-            <View style={{ marginTop: isTablet ? 32 : 24 }}>
-              {board?.status === 'ready' ? (
-                <>
-                  <ThemePuzzleGrid color={RATED_BOARD_COLOR} title="Rated" puzzleIds={board.puzzleIds}
-                    completedIds={board.completedIds}
-                    onSelect={puzzleId => router.push({ pathname: '/puzzles/demo_puzzle',
-                      params: { puzzle: puzzleId, boardSession: board.id } })} />
-                  <Text accessibilityLiveRegion="polite" style={[localStyles.progress, {
-                    color: theme.primaryText, fontSize: isTablet ? 24 : 20,
-                  }]}>
-                    {solved} of 9 solved
-                  </Text>
-                  {solved === 9 && !board.claimed && (
-                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Claim ${BOARD_REWARD} blitz`}
-                      accessibilityState={{ disabled: claiming, busy: claiming }} disabled={claiming}
-                      onPress={claimReward} style={[buttonStyle, localStyles.claimButton]}>
-                      {claiming ? <ActivityIndicator testID="claim-spinner" color={WHITE} /> : (
-                        <>
-                          <MaterialCommunityIcons name="lightning-bolt" size={isTablet ? 32 : 28} color={BLITZ_COLOR} />
-                          <Text style={[localStyles.buttonText, { fontSize: isTablet ? 24 : 20 }]}>
-                            Claim {BOARD_REWARD}
-                          </Text>
-                        </>
-                      )}
-                    </TouchableOpacity>
-                  )}
-                  {claimError && (
-                    <Text accessibilityRole="alert" style={[localStyles.statusText, { color: theme.primaryText }]}>
-                      {claimError}
-                    </Text>
-                  )}
-                </>
-              ) : board?.status === 'error' ? (
-                <View style={localStyles.status}>
-                  <Text accessibilityRole="alert" style={[localStyles.statusText, { color: theme.primaryText }]}>
-                    {board.error}
-                  </Text>
-                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Retry loading puzzles"
-                    onPress={() => puzzleBoard?.retry()} style={buttonStyle}>
-                    <Text style={[localStyles.buttonText, { fontSize: isTablet ? 24 : 20 }]}>Try again</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <View style={localStyles.status}>
-                  <ActivityIndicator size="large" color={RATED_BOARD_COLOR} />
-                  <Text style={[localStyles.statusText, { color: theme.primaryText }]}>Loading your puzzles…</Text>
-                </View>
-              )}
-            </View>
-
-            <Text style={[styles.subtitle, localStyles.ratingsHeading, { marginTop: isTablet ? 56 : 40,
-              marginBottom: isTablet ? 24 : 18 }]}>
-              Puzzle Ratings
+    <TabPage tab="puzzles" title={RATED_PUZZLES_TITLE} subtitle={RATED_PUZZLES_SUBTITLE}>
+      <View>
+        {board?.status === 'ready' ? (
+          <>
+            <ThemePuzzleGrid color={RATED_BOARD_COLOR} title="Rated" puzzleIds={board.puzzleIds}
+              completedIds={board.completedIds}
+              onSelect={puzzleId => router.push({ pathname: '/puzzles/demo_puzzle',
+                params: { puzzle: puzzleId, boardSession: board.id } })} />
+            <Text accessibilityLiveRegion="polite" style={[localStyles.progress, {
+              color: theme.primaryText, fontSize: isTablet ? 24 : 20,
+            }]}>
+              {solved} of 9 solved
             </Text>
-            <ThemeRatingsList ratings={ratings} isTablet={isTablet} unlockedThemes={unlockedThemes}
-              updating={ratingsUpdating} />
+            {solved === 9 && !board.claimed && (
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Claim ${BOARD_REWARD} blitz`}
+                accessibilityState={{ disabled: claiming, busy: claiming }} disabled={claiming}
+                onPress={claimReward} style={[buttonStyle, localStyles.claimButton]}>
+                {claiming ? <ActivityIndicator testID="claim-spinner" color={WHITE} /> : (
+                  <>
+                    <MaterialCommunityIcons name="lightning-bolt" size={isTablet ? 32 : 28} color={BLITZ_COLOR} />
+                    <Text style={[localStyles.buttonText, { fontSize: isTablet ? 24 : 20 }]}>
+                      Claim {BOARD_REWARD}
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+            {claimError && (
+              <Text accessibilityRole="alert" style={[localStyles.statusText, { color: theme.primaryText }]}>
+                {claimError}
+              </Text>
+            )}
+          </>
+        ) : board?.status === 'error' ? (
+          <View style={localStyles.status}>
+            <Text accessibilityRole="alert" style={[localStyles.statusText, { color: theme.primaryText }]}>
+              {board.error}
+            </Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Retry loading puzzles"
+              onPress={() => puzzleBoard?.retry()} style={buttonStyle}>
+              <Text style={[localStyles.buttonText, { fontSize: isTablet ? 24 : 20 }]}>Try again</Text>
+            </TouchableOpacity>
           </View>
-        </ScrollView>
-      </BackgroundContext>
-    </GestureHandlerRootView>
+        ) : (
+          <View style={localStyles.status}>
+            <ActivityIndicator size="large" color={RATED_BOARD_COLOR} />
+            <Text style={[localStyles.statusText, { color: theme.primaryText }]}>Loading your puzzles…</Text>
+          </View>
+        )}
+      </View>
+
+      <Text style={[styles.subtitle, localStyles.ratingsHeading, { marginTop: isTablet ? 56 : 40,
+        marginBottom: isTablet ? 24 : 18 }]}>
+        Puzzle Ratings
+      </Text>
+      <ThemeRatingsList ratings={ratings} isTablet={isTablet} unlockedThemes={unlockedThemes}
+        updating={ratingsUpdating} />
+    </TabPage>
   );
 }
 
 const localStyles = StyleSheet.create({
-  content: { width: '100%', maxWidth: 760, alignSelf: 'center' },
   progress: { fontFamily: 'Nunito', fontWeight: '900', textAlign: 'center', marginTop: 18 },
   status: { minHeight: 280, justifyContent: 'center' },
   statusText: { fontFamily: 'Nunito', fontSize: 17, fontWeight: '700', textAlign: 'center', marginTop: 12 },
