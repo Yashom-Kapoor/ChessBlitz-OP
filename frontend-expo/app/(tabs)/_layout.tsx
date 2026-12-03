@@ -3,7 +3,6 @@ import { Platform, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import IpadPagesBar from '@/components/IpadPagesBar';
-import NativePagesBar from '@/components/NativePagesBar';
 import TopBar from '@/components/TopBar';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useUser } from '@/context/UserContext';
@@ -38,7 +37,7 @@ export default function TabLayout() {
   return (
     <View style={{ flex: 1 }}>
       <TopBar updating={statsUpdating} />
-      {isTablet ? <IpadPagesBar /> : <NativePagesBar />}
+      <IpadPagesBar compact={!isTablet} />
     </View>
   );
 }

@@ -19,6 +19,7 @@ jest.mock('@/utils/Glass', () => ({ useGlassAvailable: () => false, glassColorSc
 jest.mock('expo-blur', () => ({ BlurView: () => null }));
 jest.mock('expo-glass-effect', () => ({ GlassView: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('../home/HomeIcon', () => () => null);
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: () => null }));
 
 let root: ReactTestRenderer;
@@ -39,11 +40,11 @@ test('shows blitz and rounded elo', async () => {
 
 test('prefers the leaderboard nickname and falls back to the name', async () => {
   await act(async () => { root = create(<TopBar />); });
-  expect(texts()).toContain('Alex Parker');
+  expect(texts()).toContain('Hey, Alex Parker!');
   mockUser = { ...mockUser, leaderboardName: 'KnightRider' };
   await act(async () => { root.update(<TopBar />); });
-  expect(texts()).toContain('KnightRider');
-  expect(texts()).not.toContain('Alex Parker');
+  expect(texts()).toContain('Hey, KnightRider!');
+  expect(texts()).not.toContain('Hey, Alex Parker!');
 });
 
 test('tapping the name and photo opens the profile tab', async () => {
