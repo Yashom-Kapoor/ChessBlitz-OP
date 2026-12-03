@@ -8,6 +8,9 @@ import { Alert, Image, ImageBackground, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { supabase } from "@/api/SupabaseClient";
 import { useIsTablet } from '@/hooks/useIsTablet';
+import { useConnectionPreflight } from '@/hooks/useConnectionPreflight';
+import ConnectionAlert from '@/components/ConnectionAlert';
+import { isNetworkError } from '@/utils/network';
 
 export default function SignUpScreen() {
     const router = useRouter(); // Access router object
@@ -22,6 +25,8 @@ export default function SignUpScreen() {
     const [passwordConfirm, setPasswordConfirm] = useState('');
     const [loading, setLoading] = useState(false);
 
+    const connection = useConnectionPreflight();
+
     const handleSignUp = async () => {
     if (!username || !firstName || !lastName || !email || !password || !passwordConfirm) {
         Alert.alert('Error', 'Fill out all required boxes!');
@@ -34,6 +39,20 @@ export default function SignUpScreen() {
 
     setLoading(true);
     try {
+        // Checks the server first, so no account is half-made while it can't be reached.
+        await connection.run(createAccount);
+    } catch (err: unknown) {
+        if (err instanceof Error) {
+            Alert.alert('Error', err.message);
+        } else {
+            Alert.alert('Error', 'Something went wrong.');
+        }
+    } finally {
+        setLoading(false);
+    }
+    };
+
+    const createAccount = async () => {
         // Sign up in Supabase Auth
         const { data: authData, error: authError } = await supabase.auth.signUp({
         email: email.trim(),
@@ -41,14 +60,13 @@ export default function SignUpScreen() {
         });
 
         if (authError) {
-        Alert.alert('Error', authError.message);
-        setLoading(false);
+        if (isNetworkError(authError)) connection.showNetworkProblem();
+        else Alert.alert('Error', authError.message);
         return;
         }
 
         if (!authData.user) {
             Alert.alert('Error', 'No user returned from Supabase. Try again.');
-            setLoading(false);
             return;
         }
 
@@ -70,7 +88,6 @@ export default function SignUpScreen() {
 
         if (studentError) {
         Alert.alert('Error', studentError.message);
-        setLoading(false);
         return;
         }
 
@@ -92,20 +109,9 @@ export default function SignUpScreen() {
             'Account created',
             `Your account is ready, but the shop could not be set up (${shopError.message}). Currency and unlocks will not work until that is fixed.`
         );
-        } else {
-        Alert.alert('Success', 'Signed up successfully!');
         }
 
         router.push('/(tabs)/home');
-    } catch (err: unknown) {
-        if (err instanceof Error) {
-            Alert.alert('Error', err.message);
-        } else {
-            Alert.alert('Error', 'Something went wrong.');
-        }
-    } finally {
-        setLoading(false);
-    }
     };
 
     const styles = GlobalStyle(theme, isTablet);
@@ -158,6 +164,9 @@ export default function SignUpScreen() {
                 </AuthCard>
 
             </SafeAreaProvider>
+
+            <ConnectionAlert visible={connection.problem !== null} kind={connection.problem ?? 'offline'}
+                retrying={connection.retrying} onRetry={connection.retry} onCancel={connection.cancel} />
 
         </ImageBackground>
     );

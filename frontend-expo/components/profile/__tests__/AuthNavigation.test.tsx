@@ -17,6 +17,7 @@ jest.mock('@/context/ShopContext', () => ({ ShopProvider: ({ children }: any) =>
   require('react').useEffect(() => () => mockShopUnmount(), []);
   return children;
 } }));
+jest.mock('@/components/ConnectionGate', () => () => null);
 jest.mock('@/context/GlobalStyle', () => ({ __esModule: true, default: () => ({}) }));
 jest.mock('@/components/GlassBlurView', () => () => null);
 jest.mock('expo-font', () => ({ useFonts: () => [true] }));

@@ -111,5 +111,13 @@ class CompletedPuzzleResponseTest(unittest.TestCase):
         stubs['get_user_info'].assert_not_called()
 
 
+
+class HealthTest(unittest.TestCase):
+    def test_health_answers_without_a_token(self):
+        response = backend.app.test_client().get('/health')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json, {'ok': True})
+
+
 if __name__ == '__main__':
     unittest.main()

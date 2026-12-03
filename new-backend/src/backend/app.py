@@ -605,6 +605,13 @@ def unlock_item(supabase, token, item):
 
 # ======================== FLASK ROUTES ========================
 
+# Reachability check for the app: no auth and no database, so it answers fast even when
+# Supabase is slow. The app tells "no internet" apart from "our server is down" with it.
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({"ok": True}), 200
+
+
 # -------- USER MANAGEMENT --------
 # Get user information
 @app.route("/users/me", methods=["GET"])

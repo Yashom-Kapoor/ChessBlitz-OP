@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import { getCurrentUser } from '@/api/User';
 import { uploadAvatar } from '@/api/Avatars';
 import { updateLeaderboardName } from '@/api/LeaderboardName';
-import { supabase } from '@/api/SupabaseClient';
+import { readStoredUserId, supabase } from '@/api/SupabaseClient';
 import { onCompletionSaved } from '@/utils/pendingCompletion';
 
 interface UserData {
@@ -19,6 +19,8 @@ interface UserData {
 interface UserContextType {
   authUserId: string | null;
   authReady: boolean;
+  /** Signed in from the session saved on this device, but it couldn't be refreshed: no network. */
+  authOffline: boolean;
   userData: UserData;
   loadUser: () => Promise<void>;
   updateUserData: (updates: Partial<UserData>) => void;
@@ -40,7 +42,8 @@ const emptyUser: UserData = {
 };
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
-  const [authState, setAuthState] = useState<{ userId: string | null; ready: boolean }>({ userId: null, ready: false });
+  const [authState, setAuthState] = useState<{ userId: string | null; ready: boolean; offline: boolean }>(
+    { userId: null, ready: false, offline: false });
   const [userData, setUserData] = useState<UserData>(emptyUser);
   const requestVersion = useRef(0);
   const currentUserId = useRef<string | null>(null);
@@ -76,16 +79,46 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let pendingLoad: ReturnType<typeof setTimeout> | undefined;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      const id = session?.user.id ?? null;
-      if (currentUserId.current === id && event !== 'INITIAL_SESSION') return;
+    let offline = false;
+    // Bumped on every auth event, so a slow storage read can't overrule a newer event.
+    let authEvent = 0;
+    const scheduleLoad = () => {
+      clearTimeout(pendingLoad);
+      // Leave the auth callback before making further Supabase requests.
+      pendingLoad = setTimeout(() => { void loadUser(); }, 0);
+    };
+    const show = (id: string | null, isOffline: boolean) => {
       currentUserId.current = id;
-      setAuthState({ userId: id, ready: true });
+      offline = isOffline;
+      setAuthState({ userId: id, ready: true, offline: isOffline });
       requestVersion.current += 1;
       setUserData(emptyUser);
       clearTimeout(pendingLoad);
-      // Leave the auth callback before making further Supabase requests.
-      if (id) pendingLoad = setTimeout(() => { void loadUser(); }, 0);
+      if (id && !isOffline) scheduleLoad();
+    };
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const thisEvent = ++authEvent;
+      const id = session?.user.id ?? null;
+      if (event === 'INITIAL_SESSION' && !id) {
+        // Offline with an expired access token, supabase-js reports no session but keeps the saved
+        // one to refresh later. Stay signed in as that player instead of signing them out.
+        void readStoredUserId().then(stored => {
+          if (thisEvent === authEvent) show(stored, stored !== null);
+        }, () => {
+          if (thisEvent === authEvent) show(null, false);
+        });
+        return;
+      }
+      if (currentUserId.current === id && event !== 'INITIAL_SESSION') {
+        // Back online: the saved session refreshed for the same player.
+        if (offline && id) {
+          offline = false;
+          setAuthState({ userId: id, ready: true, offline: false });
+          scheduleLoad();
+        }
+        return;
+      }
+      show(id, false);
     });
     return () => {
       subscription.unsubscribe();
@@ -126,7 +159,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <UserContext.Provider value={{ authUserId: authState.userId, authReady: authState.ready, userData, loadUser, updateUserData, saveAvatar, saveLeaderboardName }}>
+    <UserContext.Provider value={{ authUserId: authState.userId, authReady: authState.ready, authOffline: authState.offline, userData, loadUser, updateUserData, saveAvatar, saveLeaderboardName }}>
       {children}
     </UserContext.Provider>
   );

@@ -32,6 +32,9 @@ export const AUTH = {
     required: '#FF5C5C',
     placeholder: '#E4E4EA',
     field: '#A3A5B0',
+    /** The connection alert's card: the auth card without its transparency, over a dimmed backdrop. */
+    alertCard: '#2E3040',
+    backdrop: '#00000099',
 } as const;
 
 /** The "Try Again" button after a wrong move. */

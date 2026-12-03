@@ -2,20 +2,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { supabase } from '@/api/SupabaseClient';
 import { getRankings } from '@/api/Rankings';
+import { onConnectionRestored } from '@/utils/network';
 
 export type LeaderboardScore = { name: string; rating: number; student_id?: string; rank: number; avatarUrl?: string | null };
 export type LeaderboardStatus = 'loading' | 'ready' | 'error';
 
 /**
  * The signed-in player's row on the global leaderboard with the players just above and below.
- * Reloads on each visit to the screen, keeping the last result on screen while it does, and
- * forgets it when the player signs out or another player signs in.
+ * Reloads on each visit to the screen and when the connection comes back, keeping the last result
+ * on screen while it does, and forgets it when the player signs out or another player signs in.
  */
 export function useLeaderboardPreview() {
     const [preview, setPreview] = useState<{ playerId: string; scores: LeaderboardScore[] }>();
     const [status, setStatus] = useState<LeaderboardStatus>('loading');
     const cached = useRef<typeof preview>(undefined);
     const request = useRef<AbortController | null>(null);
+    // Bumped when the connection comes back, which re-runs the focused load below.
+    const [reloads, setReloads] = useState(0);
+
+    useEffect(() => onConnectionRestored(() => setReloads(n => n + 1)), []);
 
     useEffect(() => {
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -57,7 +62,7 @@ export function useLeaderboardPreview() {
         }
         load().catch(() => { if (!controller.signal.aborted && !cached.current) setStatus('error'); });
         return () => controller.abort();
-    }, []));
+    }, [reloads]));
 
     return { scores: preview?.scores ?? [], playerId: preview?.playerId, status };
 }

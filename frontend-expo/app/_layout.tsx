@@ -15,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import GlassBlurView from '@/components/GlassBlurView';
 import { ScreenStackHeaderBackButtonImage } from 'react-native-screens';
 import { useIsTablet } from '@/hooks/useIsTablet';
+import ConnectionGate from '@/components/ConnectionGate';
 import { modeColors } from '@/constants/Colors';
 import { isDarkColor } from '@/utils/color';
 
@@ -194,6 +195,7 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
         <Stack.Screen name="+not-found" />
       </Stack>
       <StatusBar style={lightStatusBar ? 'light' : 'dark'} />
+      {authUserId !== null && <ConnectionGate />}
     </>
   );
 }
