@@ -25,3 +25,15 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/backend"]
+
+[tool.hatch.build]
+dev-mode-dirs = [".", "src"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"generate_hints.py" = "generate_hints.py"
+"hint_validation.py" = "hint_validation.py"
+"hint_examples.json" = "hint_examples.json"
+"facts/records.py" = "facts/records.py"
+"facts/engine.py" = "facts/engine.py"
+"facts/generate_records.py" = "facts/generate_records.py"
+"facts/data/records" = "facts/data/records"
