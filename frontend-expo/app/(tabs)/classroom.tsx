@@ -55,7 +55,6 @@ export default function ClassroomScreen() {
       backgroundColor: theme.background,
       padding: 20,
       gap: 20,
-      paddingBottom: 100,
     },
   });
   if (loading) {

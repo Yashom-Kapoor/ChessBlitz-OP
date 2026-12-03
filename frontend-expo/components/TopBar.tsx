@@ -2,13 +2,13 @@ import { useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HomeIcon from './home/HomeIcon';
-import { homePalette } from './home/TabletHome';
 import Avatar from '@/components/Avatar';
 import { useShop } from '@/context/ShopContext';
 import { BLITZ_COLOR } from '@/constants/Blitz';
 import { useTheme } from '@/context/ThemeContext';
 import { useUser } from '@/context/UserContext';
 import { useIsTablet } from '@/hooks/useIsTablet';
+import { modeColors } from '@/constants/Colors';
 
 
 /** Rounds the stored rating for display; anything non-numeric (e.g. while loading) shows a dash. */
@@ -32,17 +32,17 @@ export default function TopBar({ updating = false }: {
   const displayName = userData.leaderboardName || userData.name;
   const fontSize = isTablet ? 28 : 16;
   const iconSize = isTablet ? 34 : 23;
-  const textStyle = [styles.text, { color: homePalette.text, fontSize }];
+  const textStyle = [styles.text, { color: theme.primaryText, fontSize }];
   // Roughly a 4-digit number at this size, so the bar doesn't shift when the values come back.
   const valueWidth = Math.round(fontSize * 2.4);
 
   return (
     <View testID="top-bar" style={[styles.bar, {
       paddingTop: insets.top + 10,
-      backgroundColor: homePalette.panel,
+      backgroundColor: theme.panel,
       gap: 12,
       paddingHorizontal: isTablet ? 36 : 20,
-      borderBottomColor: theme.dark ? '#ffffff14' : '#00000014',
+      borderBottomColor: modeColors(theme).hairline,
     }]}>
       <Pressable testID="top-bar-profile" accessibilityRole="button" accessibilityLabel="Open profile"
         onPress={() => router.navigate('/profile')}
@@ -59,8 +59,8 @@ export default function TopBar({ updating = false }: {
         </View>
         <View style={styles.stat} accessible
           accessibilityLabel={updating ? 'Elo updating' : `Elo ${formatElo(userData.overallRating)}`}>
-          <HomeIcon name="knight" size={iconSize} color={homePalette.text} />
-          {updating ? <Spinner testID="top-bar-elo-updating" color={homePalette.text} width={valueWidth} />
+          <HomeIcon name="knight" size={iconSize} color={theme.primaryText} />
+          {updating ? <Spinner testID="top-bar-elo-updating" color={theme.primaryText} width={valueWidth} />
             : <Text style={textStyle}>{formatElo(userData.overallRating)}</Text>}
         </View>
       </View>

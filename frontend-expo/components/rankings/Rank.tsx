@@ -5,6 +5,7 @@ import { useTheme } from '@/context/ThemeContext';
 import GlobalStyle from '@/context/GlobalStyle';
 import GlassBlurView from '../GlassBlurView';
 import { useIsTablet } from '@/hooks/useIsTablet';
+import { MEDAL, SHADOW } from '@/constants/Colors';
 interface RankingProps {
     rank: number;
     name: string;
@@ -15,14 +16,14 @@ interface RankingProps {
 
 const GetColorFromRanking = (ranking:number):string => { //Returns the crown color for the icon from the given ranking (1, 2, 3)
     if (ranking === 1) {
-        return '#fcd217';
+        return MEDAL.gold;
     }
 
     if (ranking === 2) {
-        return '#b3b2b1';
+        return MEDAL.silver;
     }
 
-    return '#7e5a05';
+    return MEDAL.bronze;
 }
 
 export default function RankingItem({ rank, name, rating, avatarUrl, isYou}: RankingProps) {
@@ -37,7 +38,7 @@ export default function RankingItem({ rank, name, rating, avatarUrl, isYou}: Ran
             flexDirection: 'row',
             alignItems: 'center',
             gap: 16,
-            shadowColor: '#000',
+            shadowColor: SHADOW,
             shadowOpacity: 0.1,
             shadowRadius: 4,
         },
@@ -88,7 +89,7 @@ export default function RankingItem({ rank, name, rating, avatarUrl, isYou}: Ran
 
             <Avatar name={name} uri={avatarUrl} />
             <View style={rankingStyles.textContainer}>
-                <Text style={[styles.h3, { color: isYou ? "#fd3254" : theme.primaryText}]}>{name + (isYou ? " (You)": "")}</Text>
+                <Text style={[styles.h3, { color: isYou ? theme.accent : theme.primaryText}]}>{name + (isYou ? " (You)": "")}</Text>
             </View>
 
             <View style={rankingStyles.rightContainer}>

@@ -49,7 +49,7 @@ export default function ShopScreen() {
     },
     scrollContent: {
       paddingHorizontal: 12,
-      paddingBottom: 85,
+      paddingBottom: 24,
     },
     themeTitle: {
       textAlign: "center",
@@ -74,9 +74,7 @@ export default function ShopScreen() {
       paddingVertical: 12,
       borderRadius: 30, // pill shape
       borderWidth: 2,
-      borderColor: "#3A3D4D",
       alignItems: "center",
-      backgroundColor: "#D9D9D9",
     },
     switcherText: {
       textAlign: 'center',

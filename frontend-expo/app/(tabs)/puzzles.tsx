@@ -18,10 +18,9 @@ import { useTheme } from '@/context/ThemeContext';
 import { BackgroundContext } from '@/context/Backgrounds';
 import GlobalStyle from '@/context/GlobalStyle';
 import { useIsTablet } from '@/hooks/useIsTablet';
+import { RATED_BOARD_COLOR, WHITE } from '@/constants/Colors';
 import { isCompletionPending, waitForPendingCompletion } from '@/utils/pendingCompletion';
 
-/** Accent for the Rated Puzzles board and its buttons. Must be #RRGGBB (the grid tints it). */
-export const RATED_BOARD_COLOR = '#4C6EF5';
 
 // Copy is a first pass; the wording is still being worked out.
 export const RATED_PUZZLES_TITLE = 'Rated Puzzles';
@@ -109,7 +108,7 @@ export default function PuzzlesScreen() {
                     <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Claim ${BOARD_REWARD} blitz`}
                       accessibilityState={{ disabled: claiming, busy: claiming }} disabled={claiming}
                       onPress={claimReward} style={[buttonStyle, localStyles.claimButton]}>
-                      {claiming ? <ActivityIndicator testID="claim-spinner" color="#FFFFFF" /> : (
+                      {claiming ? <ActivityIndicator testID="claim-spinner" color={WHITE} /> : (
                         <>
                           <MaterialCommunityIcons name="lightning-bolt" size={isTablet ? 32 : 28} color={BLITZ_COLOR} />
                           <Text style={[localStyles.buttonText, { fontSize: isTablet ? 24 : 20 }]}>
@@ -163,7 +162,7 @@ const localStyles = StyleSheet.create({
   statusText: { fontFamily: 'Nunito', fontSize: 17, fontWeight: '700', textAlign: 'center', marginTop: 12 },
   actionButton: { borderRadius: 24, borderBottomWidth: 6, padding: 14, marginTop: 18,
     alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: 'Nunito', fontWeight: '900', color: '#FFFFFF' },
+  buttonText: { fontFamily: 'Nunito', fontWeight: '900', color: WHITE },
   claimButton: { flexDirection: 'row', gap: 8 },
   ratingsHeading: { textAlign: 'center', width: '100%' },
 });

@@ -2,7 +2,8 @@ import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import { ratingFor, ThemeRatings } from '@/api/Ratings';
-import { darken, desaturate, PUZZLE_THEMES, PUZZLE_THEME_TEXT_COLOR } from '@/constants/PuzzleThemes';
+import { COMING_SOON_COLOR, darken, desaturate, PUZZLE_THEMES, PUZZLE_THEME_TEXT_COLOR } from '@/constants/PuzzleThemes';
+import { WHITE } from '@/constants/Colors';
 
 type Props = {
   ratings: ThemeRatings | null;
@@ -15,7 +16,6 @@ type Props = {
 
 /** How far a locked row's color moves toward gray: soft, but each theme keeps its own tint. */
 export const LOCKED_DESATURATION = 0.6;
-const COMING_SOON_COLOR = '#B8B8C8';
 
 // Display only: puzzles come from the Rated Puzzles board above, not from these rows.
 export default function ThemeRatingsList({ ratings, isTablet, unlockedThemes, updating = false }: Props) {
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
   list: { width: '100%' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   title: { flex: 1, fontFamily: 'Nunito', fontWeight: '900' },
-  pill: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, backgroundColor: '#FFFFFF' },
+  pill: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, backgroundColor: WHITE },
   ratingText: { fontFamily: 'Nunito', fontWeight: '900', fontVariant: ['tabular-nums'] },
   comingSoon: { opacity: 0.75 },
   spinnerSlot: { alignItems: 'center', justifyContent: 'center' },

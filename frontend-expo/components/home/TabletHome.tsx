@@ -1,13 +1,13 @@
 import PlayerAvatar from '@/components/Avatar';
 import { useUser } from '@/context/UserContext';
+import { useTheme } from '@/context/ThemeContext';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useRouter } from 'expo-router';
 import { ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import HomeIcon, { HomeIconName } from './HomeIcon';
+import { tabletHomeScale } from './layout';
 
-export const homePalette = { surface: '#2B2D3A', panel: '#464A62', text: '#DDDDDD', accent: '#FAEE7C' };
-export const tabletHomeScale = (width: number) => Math.min(width, 1024) / 912;
 type Props = {
     scores: { name: string; rating: number; student_id?: string; rank: number; avatarUrl?: string | null }[];
     playerId?: string;
@@ -18,13 +18,13 @@ type Props = {
 export default function TabletHome({ scores, playerId, status, isTablet }: Props) {
     const router = useRouter();
     const { userData } = useUser();
+    const { theme } = useTheme();
     const { width } = useWindowDimensions();
     const { left, right } = useSafeAreaInsets();
     const usableWidth = width - left - right;
     const scale = tabletHomeScale(usableWidth);
     const u = (value: number) => value * scale;
-    const { surface, panel, text, accent } = homePalette;
-    const params = { isTablet: String(isTablet) };
+    const { background, panel, primaryText: text, accent, onAccent } = theme;
     const row = { flexDirection: 'row' as const, alignItems: 'center' as const };
     const compact = usableWidth < 600;
     const sideInset = compact ? (usableWidth < 360 ? 16 : 22) : (usableWidth - u(746)) / 2;
@@ -49,36 +49,36 @@ export default function TabletHome({ scores, playerId, status, isTablet }: Props
 
     return (
         <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: panel }}>
-            <ScrollView style={{ flex: 1, backgroundColor: surface }}
+            <ScrollView style={{ flex: 1, backgroundColor: background }}
                 contentContainerStyle={{ paddingTop: topInset, paddingBottom: bottomInset }}>
                 <View style={[content, { gap: spacing }]}>
                     <View>
                         {title('goal', 'Today’s Goal')}
                         <View style={{ marginTop: compact ? 10 : u(22), minHeight: compact ? 86 : u(131), borderRadius: u(32), backgroundColor: panel, paddingHorizontal: cardInset, paddingVertical: compact ? 16 : u(22), justifyContent: 'center', gap: Math.max(8, u(10)) }}>
-                            <Text style={[label(26, '#FFFFFF'), { fontWeight: '700' }]}>Daily Task</Text>
+                            <Text style={[label(26), { fontWeight: '700' }]}>Daily Task</Text>
                             <View accessible={false} style={{ height: Math.max(8, u(16)),
-                                borderRadius: 12, backgroundColor: surface }} />
-                            <Text style={{ ...label(16), fontWeight: '600', color: '#D0D2DC' }}>Daily goals aren’t available yet.</Text>
+                                borderRadius: 12, backgroundColor: background }} />
+                            <Text style={{ ...label(16), fontWeight: '600', color: `${text}CC` }}>Daily goals aren’t available yet.</Text>
                         </View>
                     </View>
                     <View style={[row, { gap: tileGap }]}>
                         {(['lessons', 'puzzles'] as const).map(name => (
                             <TouchableOpacity key={name} accessibilityRole="button" accessibilityLabel={`Open ${name}`}
-                                onPress={() => router.navigate({ pathname: name === 'lessons' ? '/(tabs)/lessons' : '/(tabs)/puzzles', params })}
+                                onPress={() => router.navigate(name === 'lessons' ? '/(tabs)/lessons' : '/(tabs)/puzzles')}
                                 style={{ flex: 1, minHeight: tileHeight, paddingVertical: compact ? 14 : u(32), borderRadius: u(33), backgroundColor: accent, alignItems: 'center', justifyContent: 'center', gap: u(10) }}>
-                                <HomeIcon name={name} size={iconSize} color={surface} />
-                                <Text style={label(43, surface)}>{name}</Text>
+                                <HomeIcon name={name} size={iconSize} color={onAccent} />
+                                <Text style={label(43, onAccent)}>{name}</Text>
                             </TouchableOpacity>
                         ))}
                     </View>
                     <View>
                         {title('medal', 'Global Leaderboard')}
                         <TouchableOpacity accessibilityRole="button" accessibilityLabel="View full global rankings"
-                            onPress={() => router.navigate({ pathname: '/(tabs)/classroom', params })}
+                            onPress={() => router.navigate('/(tabs)/classroom')}
                             style={{ marginTop: compact ? 10 : u(14), minHeight: scores.length ? undefined : (compact ? 78 : u(116)), borderRadius: u(33), backgroundColor: panel, paddingVertical: compact ? 16 : u(19), paddingLeft: cardInset, paddingRight: cardInset, justifyContent: 'center' }}>
                             {scores.length ? scores.map(score => {
                                 const you = score.student_id != null && score.student_id === playerId;
-                                const color = you ? accent : '#FFFFFF';
+                                const color = you ? accent : text;
                                 return (
                                     <View key={score.rank} style={[row, { minHeight: compact ? 44 : u(83), gap: compact ? 9 : u(34) }]}>
                                         <Text style={[label(43, color), { minWidth: u(46), textAlign: 'center' }]}>{score.rank}</Text>
@@ -91,7 +91,7 @@ export default function TabletHome({ scores, playerId, status, isTablet }: Props
                                 <View style={{ gap: Math.max(12, u(15)) }}>
                                     <View style={[row, { gap: Math.max(12, u(16)) }]}>
                                         <View style={{ width: Math.max(36, u(48)), aspectRatio: 1, borderRadius: 30,
-                                            backgroundColor: surface, alignItems: 'center', justifyContent: 'center' }}>
+                                            backgroundColor: background, alignItems: 'center', justifyContent: 'center' }}>
                                             <HomeIcon name="medal" size={Math.max(18, u(24))} color={text} />
                                         </View>
                                         <Text style={[label(24), { flex: 1 }]}>{emptyTitle}</Text>

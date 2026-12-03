@@ -1,10 +1,8 @@
-import { useEffect, useCallback, useState } from 'react';
-import { Platform, View } from 'react-native';
-import { useFonts } from 'expo-font';
-import * as SplashScreen from 'expo-splash-screen';
+import { useCallback, useState } from 'react';
+import { View } from 'react-native';
 import IpadPagesBar from '@/components/IpadPagesBar';
 import TopBar from '@/components/TopBar';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useUser } from '@/context/UserContext';
 import { useShop } from '@/context/ShopContext';
 import { useIsTablet } from '@/hooks/useIsTablet';

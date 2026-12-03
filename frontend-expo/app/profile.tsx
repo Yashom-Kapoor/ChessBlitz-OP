@@ -14,6 +14,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { supabase } from '@/api/SupabaseClient';
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { waitForPendingCompletion } from '@/utils/pendingCompletion';
+import { SHADOW } from '@/constants/Colors';
+import type { Theme } from '@/constants/Themes';
 
 const InfoBox = ({
   children,
@@ -23,7 +25,7 @@ const InfoBox = ({
 }: {
   children: React.ReactNode;
   style?: any;
-  theme: any;
+  theme: Theme;
   isTablet: boolean;
 }) => {
   return (
@@ -33,7 +35,7 @@ const InfoBox = ({
         {
           borderRadius: isTablet ? 30 : 20,
           padding: isTablet ? 25 : 20,
-          shadowColor: '#000',
+          shadowColor: SHADOW,
           shadowOffset: { width: 0, height: 2 },
           shadowOpacity: 0.05,
           shadowRadius: 2,

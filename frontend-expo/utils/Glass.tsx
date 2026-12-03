@@ -1,6 +1,7 @@
 import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
+import { luminance } from './color';
 
 /**
  * Whether liquid glass should actually be rendered.
@@ -37,20 +38,6 @@ export function useGlassAvailable(): boolean {
     }, []);
 
     return isGlassEffectAPIAvailable() && isLiquidGlassAvailable() && !reduceTransparency;
-}
-
-/**
- * Relative luminance of a `#RRGGBB` colour (WCAG sRGB formula), or `null` if it cannot be parsed.
- */
-function luminance(color: string): number | null {
-    if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) return null;
-
-    const channels = [1, 3, 5].map((offset) => {
-        const value = parseInt(color.slice(offset, offset + 2), 16) / 255;
-        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-    });
-
-    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
 }
 
 /**

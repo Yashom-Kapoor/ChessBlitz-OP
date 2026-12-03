@@ -8,8 +8,8 @@ import { StyleSheet, View } from "react-native";
  * rather than filling it, so a themed button ends up showing mostly glass instead of its own
  * colour - which left labels too dark to read against their own background. These now render
  * the blurred fill that every non-iOS-26 device already used, so the look is consistent across
- * platforms. Glass is still used on `PuzzleBar` and `IpadPagesBar`, which sit over scrolling
- * content and are where it actually earns itself.
+ * platforms. Glass is still used on `PuzzleBar`, which sits over scrolling content and is where
+ * it actually earns itself.
  *
  * `glass`, `interactive`, `tintOpacity` and `colorScheme` are still accepted so the 24 call
  * sites did not need touching, but no longer have any effect.

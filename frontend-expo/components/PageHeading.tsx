@@ -21,7 +21,7 @@ export default function PageHeading({ tab, title = TAB_INFO[tab].title, subtitle
   return (
     <View style={styles.container}>
       <View style={styles.row} accessible accessibilityRole="header" accessibilityLabel={title}>
-        <IconSymbol name={TAB_INFO[tab].selectedIcon} size={fontSize} color={color} />
+        <IconSymbol name={TAB_INFO[tab].icon} size={fontSize} color={color} />
         <Text style={[styles.title, { color, fontSize, lineHeight: isTablet ? 58 : 44 }]}>{title}</Text>
       </View>
       {subtitle ? (

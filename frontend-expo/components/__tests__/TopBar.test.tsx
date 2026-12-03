@@ -11,16 +11,10 @@ let mockCurrency = 0;
 jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: mockNavigate }) }));
 jest.mock('@/context/UserContext', () => ({ useUser: () => ({ userData: mockUser }) }));
 jest.mock('@/context/ShopContext', () => ({ useShop: () => ({ currency: mockCurrency }) }));
-jest.mock('@/context/ThemeContext', () => ({
-  useTheme: () => ({ theme: { background: '#1e2233', primaryText: '#fff', hintBubble: '#333', secondaryText: '#fff', dark: true } }),
-}));
+jest.mock('@/context/ThemeContext', () => ({ useTheme: () => ({ theme: require('@/constants/Themes').Themes.mint }) }));
 jest.mock('@/hooks/useIsTablet', () => ({ useIsTablet: () => false }));
-jest.mock('@/utils/Glass', () => ({ useGlassAvailable: () => false, glassColorSchemeFor: () => 'dark' }));
-jest.mock('expo-blur', () => ({ BlurView: () => null }));
-jest.mock('expo-glass-effect', () => ({ GlassView: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../home/HomeIcon', () => () => null);
-jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: () => null }));
 
 let root: ReactTestRenderer;
 const texts = () => root.root.findAllByType(Text).map(t => t.props.children);
@@ -69,4 +63,13 @@ test('while a puzzle save is in flight, blitz and elo show spinners instead of s
   await act(async () => { root.update(<TopBar />); });
   expect(texts()).toEqual(expect.arrayContaining([1250, '1488']));
   expect(root.root.findAllByProps({ testID: 'top-bar-blitz-updating' })).toHaveLength(0);
+});
+
+test('follows the Shop theme: the bar is the theme panel and its text the theme text', async () => {
+  const { Themes } = require('@/constants/Themes');
+  await act(async () => { root = create(<TopBar />); });
+  const bar = root.root.findByProps({ testID: 'top-bar' });
+  expect(bar.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ backgroundColor: Themes.mint.panel })]));
+  const name = root.root.findAllByType(Text).find(t => t.props.children === 'Hey, Alex Parker!');
+  expect(name?.props.style).toEqual(expect.arrayContaining([expect.arrayContaining([expect.objectContaining({ color: Themes.mint.primaryText })])]));
 });

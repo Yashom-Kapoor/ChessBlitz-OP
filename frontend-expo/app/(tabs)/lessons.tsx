@@ -65,7 +65,6 @@ export default function LessonScreen() {
       backgroundColor: theme.background,
       padding: 20,
       gap: 20,
-      paddingBottom: 100,
     },
   });
   if (loading) {

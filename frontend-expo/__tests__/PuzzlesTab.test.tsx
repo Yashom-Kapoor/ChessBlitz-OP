@@ -2,7 +2,8 @@
 import React, { act } from 'react';
 import { create, ReactTestRenderer } from 'react-test-renderer';
 import { Pressable, Text, TouchableOpacity, View } from 'react-native';
-import PuzzlesScreen, { RATED_BOARD_COLOR, RATED_PUZZLES_SUBTITLE, RATED_PUZZLES_TITLE } from '@/app/(tabs)/puzzles';
+import PuzzlesScreen, { RATED_PUZZLES_SUBTITLE, RATED_PUZZLES_TITLE } from '@/app/(tabs)/puzzles';
+import { RATED_BOARD_COLOR } from '@/constants/Colors';
 import ThemePuzzleGrid from '@/components/puzzles/ThemePuzzleGrid';
 import ThemeRatingsList, { LOCKED_DESATURATION } from '@/components/puzzles/ThemeRatingsList';
 import { PuzzleBoardProvider, usePuzzleBoard } from '@/context/PuzzleBoardContext';

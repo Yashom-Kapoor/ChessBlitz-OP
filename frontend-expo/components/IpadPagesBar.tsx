@@ -2,10 +2,10 @@ import { Tabs } from 'expo-router';
 import { Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/context/ThemeContext';
+import { TAB_ROUTES } from '@/constants/tabs';
 import HomeIcon, { HomeIconName } from './home/HomeIcon';
-import { homePalette, tabletHomeScale } from './home/TabletHome';
+import { tabletHomeScale } from './home/layout';
 
-const tabs = ['lessons', 'puzzles', 'home', 'classroom', 'shop'] as const;
 
 export default function IpadPagesBar({ compact = false }: { compact?: boolean }) {
     const { theme } = useTheme();
@@ -20,17 +20,17 @@ export default function IpadPagesBar({ compact = false }: { compact?: boolean })
         }} tabBar={({ state, emitter, navigateToTab }) => (
             <View accessibilityRole="tablist" style={{
                 flexDirection: 'row',
-                backgroundColor: homePalette.panel,
+                backgroundColor: theme.panel,
                 paddingTop: compact ? 9 : 32 * scale,
                 paddingBottom: compact ? bottom + 5 : Math.max(bottom, 79 * scale),
                 paddingLeft: left + 24 * scale,
                 paddingRight: right + 24 * scale,
             }}>
-                {tabs.map(name => {
+                {TAB_ROUTES.map(name => {
                     const route = state.routes.find(item => item.name === name);
                     if (!route) return null;
                     const focused = state.routes[state.index]?.key === route.key;
-                    const color = focused ? homePalette.accent : homePalette.text;
+                    const color = focused ? theme.accent : theme.primaryText;
                     return (
                         <TouchableOpacity key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }}
                             onPress={() => {
@@ -46,7 +46,7 @@ export default function IpadPagesBar({ compact = false }: { compact?: boolean })
                 })}
             </View>
         )}>
-            {tabs.map(name => <Tabs.Screen key={name} name={name} />)}
+            {TAB_ROUTES.map(name => <Tabs.Screen key={name} name={name} />)}
         </Tabs>
     );
 }
