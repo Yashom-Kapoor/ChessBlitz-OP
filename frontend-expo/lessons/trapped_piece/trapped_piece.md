@@ -1,6 +1,6 @@
 ---
 title: Trapped Piece
-description: When a piece has nowhere safe to run
+description: A piece with nowhere safe to run
 ---
 
 START LESSON TRAPPED PIECE

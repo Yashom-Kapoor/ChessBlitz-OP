@@ -1,6 +1,6 @@
 ---
 title: Fork
-description: When one move hits two pieces at once
+description: One move that attacks two pieces at the same time
 ---
 
 START LESSON FORK

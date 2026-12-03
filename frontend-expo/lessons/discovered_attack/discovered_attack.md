@@ -1,6 +1,6 @@
 ---
 title: Discovered Attack
-description: When stepping aside reveals a hidden attack
+description: Move one piece out of the way to show a surprise attack
 ---
 
 START LESSON DISCOVERED ATTACK

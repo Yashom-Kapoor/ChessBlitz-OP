@@ -1,7 +1,7 @@
 import { definitionForThemeKey } from './Definitions';
 
 // Keys match the existing Lichess tags and Ratings columns.
-// Descriptions come from THEME_DEFINITIONS (kid-friendly When… lines).
+// Descriptions come from THEME_DEFINITIONS (kid-friendly blurbs).
 export const PUZZLE_THEMES = [
   { title: 'Fork', key: 'fork', color: '#FF6B4A', description: definitionForThemeKey('fork')! },
   { title: 'Pin', key: 'pin', color: '#14B89A', description: definitionForThemeKey('pin')! },

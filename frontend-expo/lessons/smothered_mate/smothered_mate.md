@@ -1,6 +1,6 @@
 ---
 title: Smothered Mate
-description: When the king is crushed by his own pieces
+description: Checkmate when the king is blocked in by his own pieces
 ---
 
 START LESSON SMOTHERED MATE

@@ -1,6 +1,6 @@
 ---
 title: Promotion
-description: When a pawn reaches the end and becomes powerful
+description: A pawn that reaches the end and turns into a queen
 ---
 
 START LESSON PROMOTION

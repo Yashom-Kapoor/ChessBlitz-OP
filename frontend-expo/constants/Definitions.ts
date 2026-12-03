@@ -15,52 +15,52 @@ export const THEME_DEFINITIONS = [
   {
     themeKey: 'fork',
     title: 'Fork',
-    definition: 'When one move hits two pieces at once',
+    definition: 'One move that attacks two pieces at the same time',
   },
   {
     themeKey: 'pin',
     title: 'Pin',
-    definition: 'When a piece cannot move without losing more',
+    definition: "A piece that can't move because something bigger is behind it",
   },
   {
     themeKey: 'promotion',
     title: 'Promotion',
-    definition: 'When a pawn reaches the end and becomes powerful',
+    definition: 'A pawn that reaches the end and turns into a queen',
   },
   {
     themeKey: 'skewer',
     title: 'Skewer',
-    definition: 'When you are stuck defending another piece',
+    definition: 'Attack a big piece so the one behind it can be taken',
   },
   {
     themeKey: 'backRankMate',
     title: 'Back Rank',
-    definition: 'When the king is trapped behind a wall',
+    definition: 'The king is stuck behind his own pawns and gets checkmated',
   },
   {
     themeKey: 'discoveredAttack',
     title: 'Discovered Attack',
-    definition: 'When stepping aside reveals a hidden attack',
+    definition: 'Move one piece out of the way to show a surprise attack',
   },
   {
     themeKey: 'trappedPiece',
     title: 'Trapped Piece',
-    definition: 'When a piece has nowhere safe to run',
+    definition: 'A piece with nowhere safe to run',
   },
   {
     themeKey: 'capturingDefender',
     title: 'Defender',
-    definition: 'When you take away the piece keeping another safe',
+    definition: 'Take away the guard, then grab what it was protecting',
   },
   {
     themeKey: 'smotheredMate',
     title: 'Smothered Mate',
-    definition: 'When the king is crushed by his own pieces',
+    definition: 'Checkmate when the king is blocked in by his own pieces',
   },
   {
     themeKey: 'zugzwang',
     title: 'Zugzwang',
-    definition: 'When every choice ends badly',
+    definition: "It's your turn, but every move makes things worse",
   },
 ] as const satisfies readonly ThemeDefinition[];
 
@@ -69,59 +69,59 @@ export type ThemeDefinitionKey = (typeof THEME_DEFINITIONS)[number]['themeKey'];
 export const KEY_TERM_DEFINITIONS = [
   {
     term: 'Check',
-    definition: 'When your king is under attack and you must deal with it',
+    definition: 'The king is under attack and has to get safe',
   },
   {
     term: 'Checkmate',
-    definition: 'When the king is attacked and has no way to escape',
+    definition: "The king is attacked and can't escape — you win!",
   },
   {
     term: 'Stalemate',
-    definition: 'When you have no legal moves but are not in check — the game is a draw',
+    definition: "No moves left, but the king isn't in check — it's a draw",
   },
   {
     term: 'Hanging Piece',
-    definition: 'When a piece can be taken for free',
+    definition: 'A piece you can take for free',
   },
   {
     term: 'Capture',
-    definition: 'When you take an opponent’s piece off the board',
+    definition: 'Taking an enemy piece by landing on its square',
   },
   {
     term: 'Defend',
-    definition: 'When you protect a piece so it cannot be taken safely',
+    definition: 'Protecting a piece or square so it stays safe',
   },
   {
     term: 'Sacrifice',
-    definition: 'When you give up a piece on purpose to get something better',
+    definition: 'Giving up a piece on purpose to win something better',
   },
   {
     term: 'Castling',
-    definition: 'When the king and rook jump to safety together in one special move',
+    definition: 'A special move where the king and rook jump to safety together',
   },
   {
     term: 'En Passant',
-    definition: 'When a pawn captures another pawn that just skipped past it',
+    definition: 'A special pawn capture after the other pawn jumps two squares',
   },
   {
     term: 'Rank',
-    definition: 'A row on the chessboard, numbered 1 to 8',
+    definition: 'A row across the board (the numbers 1–8)',
   },
   {
     term: 'File',
-    definition: 'A column on the chessboard, lettered a to h',
+    definition: 'A column up and down the board (the letters a–h)',
   },
   {
     term: 'Blunder',
-    definition: 'When you make a really bad mistake',
+    definition: 'A big mistake that loses a piece or the game',
   },
   {
     term: 'Tempo',
-    definition: 'When you gain time by making your opponent waste a move',
+    definition: 'Making the other player waste a turn',
   },
   {
     term: 'Opposition',
-    definition: 'When kings face each other with one square between them',
+    definition: 'Two kings facing each other with one square in between',
   },
 ] as const satisfies readonly KeyTermDefinition[];
 

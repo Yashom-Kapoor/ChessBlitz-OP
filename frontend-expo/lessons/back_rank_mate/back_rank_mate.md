@@ -1,6 +1,6 @@
 ---
 title: Back Rank Mate
-description: When the king is trapped behind a wall
+description: The king is stuck behind his own pawns and gets checkmated
 ---
 
 START LESSON BACK RANK MATE

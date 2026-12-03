@@ -1,6 +1,6 @@
 ---
 title: Removing the Defender
-description: When you take away the piece keeping another safe
+description: Take away the guard, then grab what it was protecting
 ---
 
 START LESSON REMOVING THE DEFENDER

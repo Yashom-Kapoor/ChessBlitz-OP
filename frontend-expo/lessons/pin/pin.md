@@ -1,6 +1,6 @@
 ---
 title: Pin
-description: When a piece cannot move without losing more
+description: A piece that can't move because something bigger is behind it
 ---
 
 START LESSON PIN

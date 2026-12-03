@@ -1,6 +1,6 @@
 ---
 title: Zugzwang
-description: When every choice ends badly
+description: It's your turn, but every move makes things worse
 ---
 
 # Zugzwang — Introduction

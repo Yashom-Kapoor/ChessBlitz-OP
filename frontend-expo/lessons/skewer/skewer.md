@@ -1,6 +1,6 @@
 ---
 title: Skewer
-description: When you are stuck defending another piece
+description: Attack a big piece so the one behind it can be taken
 ---
 
 START LESSON SKEWER
