@@ -108,7 +108,8 @@ def update_user_info(supabase, token, update_info):
 
 # Get random puzzle. When theme is set (e.g. skewer, backRankMate), prefer puzzles
 # tagged with that Themes value — try a contains filter first, then fall back to
-# client-side filtering via puzzle_theme_names.
+# client-side filtering via puzzle_theme_names. If still empty, fall through to
+# an unfiltered random puzzle rather than returning None.
 def get_random_puzzle(supabase, theme=None):
     try:
         if theme:
@@ -134,9 +135,10 @@ def get_random_puzzle(supabase, theme=None):
                     if needle in [t.lower() for t in puzzle_theme_names(p.get("Themes"))]
                 ]
 
-            if not puzzles:
-                return None
-            return random.choice(puzzles)
+            if puzzles:
+                return random.choice(puzzles)
+
+            print(f"No puzzles found for theme '{theme}', falling back to unfiltered random")
 
         ids_res = supabase.table("Puzzles").select("PuzzleId").execute()
         ids = [p["PuzzleId"] for p in ids_res.data]
@@ -144,8 +146,14 @@ def get_random_puzzle(supabase, theme=None):
             return None
         chosen_id = random.choice(ids)
 
-        puzzle_res = supabase.table("Puzzles").select("*").eq("PuzzleId", chosen_id).execute()
-        return puzzle_res.data[0] if puzzle_res.data else None
+        puzzle_res = (
+            supabase.table("Puzzles")
+            .select("*")
+            .eq("PuzzleId", chosen_id)
+            .maybe_single()
+            .execute()
+        )
+        return puzzle_res.data if puzzle_res.data else None
 
     except Exception as e:
         print(f"Error fetching random puzzle: {e}")
