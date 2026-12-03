@@ -7,13 +7,15 @@ import { useShop } from "@/context/ShopContext";
 import { Themes, ArtThemes } from "@/constants/Themes";
 import backgroundImages, { BackgroundContext } from "@/context/Backgrounds";
 import { BlurView } from "expo-blur";
-import { useFocusEffect, useGlobalSearchParams } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import GlobalStyle from "@/context/GlobalStyle";
 import { Ionicons } from "@expo/vector-icons";
 import camelToTitle from "@/utils/CamelToTitle";
 import { buyItem } from "@/api/HandleShop";
 import SelectionRing from "@/components/SelectionRing";
+import PageHeading from "@/components/PageHeading";
 import { glassColorSchemeFor } from "@/utils/Glass";
+import { useIsTablet } from '@/hooks/useIsTablet';
 
 
 
@@ -22,7 +24,7 @@ const TILE_RADIUS = 16;
 // Main screen component that displays all themes
 export default function ShopScreen() {
   const { theme, setTheme } = useTheme();
-  const isTablet = useGlobalSearchParams().isTablet === 'true';
+  const isTablet = useIsTablet();
   const { width: screenWidth } = useWindowDimensions();
 
   const [shopPage, setShopPage] = useState(0);
@@ -61,7 +63,11 @@ export default function ShopScreen() {
       justifyContent: "center",
       paddingHorizontal: 24,
       gap: tileGap,
-      marginTop: 40,
+      marginTop: isTablet ? 24 : 16,
+    },
+    heading: {
+      paddingTop: isTablet ? 40 : 24,
+      paddingHorizontal: isTablet ? 36 : 20,
     },
     switcherButton: {
       flex: 1,
@@ -82,23 +88,6 @@ export default function ShopScreen() {
     backgroundColor: "rgba(0,0,0,0.55)",
     alignItems: "center",
     justifyContent: "center",
-    },
-    header: {
-    marginTop: 60,
-    paddingHorizontal: 28,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-    },
-    headerTitle: {
-    textAlign: "center",
-    },
-    currencyText: {
-    position: "absolute",
-    right: 20,
-    fontSize: 22,
-    fontWeight: "900",
     },
     themeGrid: {
     paddingVertical: 22,
@@ -243,8 +232,9 @@ export default function ShopScreen() {
   return (
     <GestureHandlerRootView style={localStyles.root}>
       <BackgroundContext theme={theme}>
-        <View style={localStyles.header}>
-          <Text style={{...localStyles.currencyText, color: theme.primaryText}}>{ currency }</Text></View>
+        <View style={localStyles.heading}>
+          <PageHeading tab="shop" />
+        </View>
         <View style={localStyles.switcherContainer}>
           <Pressable
             style={[

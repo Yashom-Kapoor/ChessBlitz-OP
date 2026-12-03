@@ -6,6 +6,9 @@ import { Platform, StyleSheet } from "react-native";
 import { IconSymbol } from "./ui/IconSymbol";
 import CustomTabButton from "./CustomTabButton";
 import { glassColorSchemeFor, useGlassAvailable } from "@/utils/Glass";
+import { TAB_INFO, TAB_ROUTES, tabColor } from "@/constants/tabs";
+
+const ICON_SIZE = 52;
 
 export default function IpadPagesBar({ }) {
     const { theme } = useTheme();
@@ -22,7 +25,7 @@ export default function IpadPagesBar({ }) {
                 tabBarStyle: Platform.select({
                     ios: {
                         position: 'absolute',
-                        height: 80,
+                        height: 104,
                         flexDirection: 'row',
                         justifyContent: 'space-evenly',
                         borderRadius: 50,
@@ -39,15 +42,12 @@ export default function IpadPagesBar({ }) {
                 sceneStyle: {
                     backgroundColor: theme.background,
                 },
-                tabBarLabelStyle: {
-                    fontSize: 16,
-                    fontWeight: 500,
-                    paddingLeft: 5,
-                    pointerEvents: 'none',
-                    fontFamily: "Nunito",
-                },
+                // Icons only, sized for little hands. Each screen's title is still its VoiceOver label.
+                tabBarShowLabel: false,
                 tabBarIconStyle: {
                     pointerEvents: 'none',
+                    width: ICON_SIZE + 4,
+                    height: ICON_SIZE + 4,
                 },
                 tabBarItemStyle: {
                     paddingBottom: 0,
@@ -79,51 +79,19 @@ export default function IpadPagesBar({ }) {
                     )
             }}
         >
-            <Tabs.Screen
-                name="puzzles"
-                options={{
-                    title: 'Puzzles',
-                    tabBarIcon: ({ color, focused }) => <IconSymbol size={30} name={focused ? "puzzlepiece.extension.fill" : "puzzlepiece.extension"} color={color} />,
-                    tabBarActiveTintColor: theme.dark ? '#93FF8F' : '#29be31',
-                    tabBarButton: (props) => <CustomTabButton {...props} routeName="puzzles" />,
-                }}
-            />
-            <Tabs.Screen
-                name="lessons"
-                options={{
-                    title: 'Lessons',
-                    tabBarIcon: ({ color, focused }) => <IconSymbol size={30} name={focused ? "book.fill" : "book"} color={color} />,
-                    tabBarActiveTintColor: theme.dark ? '#94CFFF' : '#2e75c6',
-                    tabBarButton: (props) => <CustomTabButton {...props} routeName="lessons" />,
-                }}
-            />
-            <Tabs.Screen
-                name="ranking"
-                options={{
-                    title: 'Ranking',
-                    tabBarIcon: ({ color, focused }) => <IconSymbol size={30} name={focused ? "trophy.fill" : "trophy"} color={color} />,
-                    tabBarActiveTintColor: theme.dark ? '#FFF37E' : '#ffa90a',
-                    tabBarButton: (props) => <CustomTabButton {...props} routeName="ranking" />,
-                }}
-            />
-            <Tabs.Screen
-                name="shop"
-                options={{
-                    title: 'Shop',
-                    tabBarIcon: ({ color, focused }) => <IconSymbol size={30} name={focused ? "cart.fill" : "cart"} color={color} />,
-                    tabBarActiveTintColor: theme.dark ? '#6bddcd' : '#0aa3a5',
-                    tabBarButton: (props) => <CustomTabButton {...props} routeName="shop" />,
-                }}
-            />
-            <Tabs.Screen
-                name="profile"
-                options={{
-                    title: 'Profile',
-                    tabBarIcon: ({ color, focused }) => <IconSymbol size={30} name={focused ? "person.fill" : "person"} color={color} />,
-                    tabBarActiveTintColor: theme.dark ? '#FF7E7E' : '#dc4141',
-                    tabBarButton: (props) => <CustomTabButton {...props} routeName="profile" />,
-                }}
-            />
+            {TAB_ROUTES.map((name) => (
+                <Tabs.Screen
+                    key={name}
+                    name={name}
+                    options={{
+                        title: TAB_INFO[name].title,
+                        tabBarIcon: ({ color, focused }) =>
+                            <IconSymbol size={ICON_SIZE} name={focused ? TAB_INFO[name].selectedIcon : TAB_INFO[name].icon} color={color} />,
+                        tabBarActiveTintColor: tabColor(name, theme.dark),
+                        tabBarButton: (props) => <CustomTabButton {...props} routeName={name} />,
+                    }}
+                />
+            ))}
         </Tabs>
     );
 }

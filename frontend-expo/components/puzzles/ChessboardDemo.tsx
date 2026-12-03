@@ -208,7 +208,7 @@ const ChessboardDemo = forwardRef<ChessboardDemoRef, ChessboardDemoProps>((props
     if (error) {
         return (
             <View>
-                <Text>Error: {error}</Text>
+                <Text style={{ color: theme.primaryText }}>Error: {error}</Text>
             </View>
         );
     }

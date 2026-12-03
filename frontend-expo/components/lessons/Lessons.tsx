@@ -1,3 +1,6 @@
+import { Image } from 'react-native';
+import { LessonMeta, parseLesson } from '@/utils/lessonMeta';
+
 export const lessonPackages = {
   fork: {
     slug: 'fork',
@@ -76,4 +79,29 @@ export const lessonFiles: Record<string, any> = {
 export function puzzleThemeForSlug(slug: string): string | undefined {
   const pack = lessonPackages[slug as LessonPackageSlug];
   return pack?.puzzleTheme;
+}
+
+export async function loadLesson(id: number): Promise<LessonMeta | null> {
+    const key = Object.keys(lessonPackages)[id - 1];
+    const slug = key as LessonPackageSlug | undefined;
+    const asset = slug ? lessonFiles[slug] : lessonFiles[`lesson${id}`];
+    if (!asset) return null;
+    const uri = Image.resolveAssetSource(asset)?.uri;
+    if (!uri) return null;
+    const text = await (await fetch(uri)).text();
+    const pack = slug ? lessonPackages[slug] : undefined;
+    const lesson = parseLesson(text, id);
+    return {
+      ...lesson,
+      title: pack?.name || lesson.title,
+      description: lesson.description,
+      slug: pack?.slug,
+      puzzleTheme: pack?.puzzleTheme,
+    };
+}
+
+export async function loadAllLessons(): Promise<LessonMeta[]> {
+    const ids = Object.keys(lessonPackages).map((_, index) => index + 1);
+    const lessons = await Promise.all(ids.map(loadLesson));
+    return lessons.filter((l): l is LessonMeta => l !== null);
 }

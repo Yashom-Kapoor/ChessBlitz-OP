@@ -11,6 +11,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Markdown from 'react-native-markdown-display';
 import LessonPuzzle from "@/components/puzzles/LessonPuzzle";
 import LessonQuiz from "@/components/lessons/LessonQuiz";
+import { useIsTablet } from '@/hooks/useIsTablet';
+import { useEffect } from "react";
 
 function resolveLessonAsset(lessonKey: string) {
   if (lessonFiles[lessonKey]) {
@@ -36,7 +38,7 @@ export default function Lesson() {
     const lessonKey = String(params.lesson ?? '');
     const queryLessonId = params.lessonId != null ? String(params.lessonId) : undefined;
     const dynamicTitle = `Lesson: ${lessonKey || '…'}`;
-    const isTablet = global.isTablet === 'true';
+    const isTablet = useIsTablet();
     const puzzleTheme = puzzleThemeForSlug(lessonKey);
     const stepCount = lessonStepCount(content);
 
@@ -44,7 +46,9 @@ export default function Lesson() {
         navigation.setOptions({
             title: dynamicTitle,
         });
+    }, [navigation, dynamicTitle]);
 
+    useEffect(() => {
         let cancelled = false;
         setLoadState('loading');
         setErrorMessage(null);
@@ -89,7 +93,7 @@ export default function Lesson() {
         return () => {
             cancelled = true;
         };
-    }, [navigation, dynamicTitle, lessonKey]);
+    }, [dynamicTitle, lessonKey]);
 
     function pageBack() {
         if (page > 1) {

@@ -97,7 +97,7 @@ def require_dev(f):
 # -------- USER MANAGEMENT --------
 def get_user_info(supabase):
     res = supabase.table("Users") \
-        .select("name,email,username,rating,puzzles_completed,classroom,created_at") \
+        .select("name,leaderboard_name,email,username,rating,puzzles_completed,classroom,created_at") \
         .maybe_single() \
         .execute()
     return res.data
@@ -110,10 +110,18 @@ def update_user_info(supabase, token, update_info):
 
 # -------- PUZZLES --------
 
-# Get random puzzle. When theme is set (e.g. skewer, backRankMate), prefer puzzles
-# tagged with that Themes value — try a contains filter first, then fall back to
-# client-side filtering via puzzle_theme_names. If still empty, fall through to
-# an unfiltered random puzzle rather than returning None.
+PUZZLE_THEMES = frozenset({
+    "fork", "pin", "promotion", "skewer", "backRankMate", "discoveredAttack",
+    "trappedPiece", "capturingDefender", "smotheredMate", "zugzwang",
+})
+
+
+def get_random_puzzle_by_themes(supabase, themes):
+    result = supabase.rpc("get_random_puzzle_by_themes", {"theme_filters": themes}).execute()
+    return result.data[0] if result.data else None
+
+
+# Get random puzzle
 def get_random_puzzle(supabase, theme=None):
     try:
         if theme:
@@ -407,36 +415,56 @@ def delete_classroom(classroom_id, supabase):
 
 # -------- STUDENT CLASSROOM MEMBERSHIP --------
 
-# Enroll a student in a classroom
-def join_classroom(student_uid, join_code, supabase):
+class MembershipError(Exception):
+    def __init__(self, message, status):
+        super().__init__(message)
+        self.status = status
 
-    classroom = supabase.table("Classroom-DB") \
-        .select("*") \
-        .eq("join_code", join_code) \
-        .single() \
-        .execute()
 
-    if classroom.data is None:
+def get_membership_profile(student_uid, supabase):
+    response = supabase.table("Users").select("classroom") \
+        .eq("user_id", student_uid).maybe_single().execute()
+    if response is None or response.data is None:
+        raise MembershipError("Your student profile could not be found.", 404)
+    return response.data
+
+
+def get_student_classroom(student_uid, supabase):
+    classroom_id = get_membership_profile(student_uid, supabase)["classroom"]
+    if classroom_id is None:
         return None
+    response = supabase.table("Classroom-DB").select("classroom_id,name") \
+        .eq("classroom_id", classroom_id).maybe_single().execute()
+    if response is None or response.data is None:
+        raise MembershipError("Your classroom could not be loaded. Please try again.", 404)
+    return response.data
 
+
+def join_classroom(student_uid, join_code, supabase):
+    profile = get_membership_profile(student_uid, supabase)
+    classroom = supabase.table("Classroom-DB").select("classroom_id,name,is_active") \
+        .eq("join_code", join_code).maybe_single().execute()
+    if classroom is None or classroom.data is None or classroom.data.get("is_active") is False:
+        raise MembershipError("No active classroom matches that join code.", 404)
     classroom_id = classroom.data["classroom_id"]
+    if profile["classroom"] not in (None, classroom_id):
+        raise MembershipError("Unenroll from your current classroom before joining another.", 409)
+    if profile["classroom"] is None:
+        updated = supabase.table("Users").update({"classroom": classroom_id}) \
+            .eq("user_id", student_uid).is_("classroom", "null").execute()
+        # Do not overwrite a membership changed by another request/device.
+        if not updated.data and get_membership_profile(student_uid, supabase)["classroom"] != classroom_id:
+            raise MembershipError("Your enrollment changed. Refresh and try again.", 409)
+    return {"classroom_id": classroom_id, "name": classroom.data["name"]}
 
-    supabase.table("Users") \
-        .update({"classroom": classroom_id}) \
-        .eq("id", student_uid) \
-        .execute()
 
-    return classroom_id
-
-# Unenroll student from classroom
 def leave_classroom(student_uid, supabase):
-
-    supabase.table("Users") \
-        .update({"classroom": None}) \
-        .eq("id", student_uid) \
-        .execute()
-
-    return True
+    classroom_id = get_membership_profile(student_uid, supabase)["classroom"]
+    if classroom_id is not None:
+        updated = supabase.table("Users").update({"classroom": None}) \
+            .eq("user_id", student_uid).eq("classroom", classroom_id).execute()
+        if not updated.data and get_membership_profile(student_uid, supabase)["classroom"] is not None:
+            raise MembershipError("Your enrollment changed. Refresh and try again.", 409)
 
 # Student roster
 def get_students_in_classroom(classroom_id,supabase):
@@ -570,6 +598,36 @@ def get_user():
 
     return jsonify(response), 200    
 
+@app.route("/users/me/leaderboard-name", methods=["PATCH"])
+@require_auth
+def set_leaderboard_name():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or "leaderboard_name" not in data:
+        return jsonify({"error": "Provide a leaderboard nickname, or null to use your account name."}), 400
+    nickname = data["leaderboard_name"]
+    if nickname is not None:
+        if not isinstance(nickname, str) or any(
+            ord(c) < 32 or 127 <= ord(c) <= 159 or c in "\u2028\u2029" for c in nickname
+        ):
+            return jsonify({"error": "Use a single line without control characters."}), 400
+        nickname = nickname.strip()
+        if not 3 <= len(nickname) <= 24:
+            return jsonify({"error": "Use 3–24 characters for your leaderboard nickname."}), 400
+        # Rankings filters this legacy placeholder out of the list.
+        if nickname.lower() == "unknown student":
+            return jsonify({"error": "Please choose a different leaderboard nickname."}), 400
+
+    try:
+        client = get_supabase_with_auth(get_bearer_token(request))
+        result = client.table("Users").update({"leaderboard_name": nickname}).eq("user_id", g.user_id).execute()
+        if not result.data:
+            return jsonify({"error": "Your profile could not be found."}), 404
+        return jsonify({"leaderboard_name": result.data[0]["leaderboard_name"]}), 200
+    except Exception:
+        app.logger.exception("Leaderboard nickname update failed")
+        return jsonify({"error": "Could not save your leaderboard nickname. Please try again."}), 500
+
+
 # Get the user's per-theme puzzle ratings (one row from "Ratings"; {} if they have none yet)
 @app.route("/ratings/me", methods=["GET"])
 @require_auth
@@ -589,13 +647,24 @@ def get_my_ratings():
 @app.route("/puzzles/random/", methods=["GET"])
 @require_auth
 def random_puzzle_route():
+    # Repeated parameters mean OR: ?theme=fork&theme=pin matches either tag.
+    themes = list(dict.fromkeys(value.strip() for value in request.args.getlist("theme")))
+    if any(theme not in PUZZLE_THEMES for theme in themes):
+        return jsonify({"error": "Choose a valid puzzle theme."}), 400
+
     token = get_bearer_token(request)
     supabase = get_supabase_with_auth(token)
-    theme = request.args.get("theme")
-    puzzle = get_random_puzzle(supabase, theme=theme)
+    try:
+        if len(themes) > 1:
+            puzzle = get_random_puzzle_by_themes(supabase, themes)
+        else:
+            puzzle = get_random_puzzle(supabase, theme=themes[0] if themes else None)
+    except Exception:
+        app.logger.exception("Random puzzle lookup failed")
+        return jsonify({"error": "Could not load a puzzle. Please try again."}), 500
 
     if not puzzle:
-        return jsonify({"error": "No puzzles found"}), 404
+        return jsonify({"error": "No puzzles found for this theme." if themes else "No puzzles found"}), 404
 
     return jsonify({
         "puzzleid": puzzle["PuzzleId"],
@@ -604,6 +673,41 @@ def random_puzzle_route():
         "rating": puzzle["Rating"],
         "themes": puzzle["Themes"]
     }), 200
+
+@app.route("/puzzles/random-set/", methods=["GET"])
+@require_auth
+def random_puzzle_set_route():
+    # Repeated theme parameters are the player's unlocked themes; the set mixes all of them.
+    themes = list(dict.fromkeys(request.args.getlist("theme")))
+    excluded_ids = request.args.getlist("exclude")
+    if not themes or any(theme not in PUZZLE_THEMES for theme in themes):
+        return jsonify({"error": "Choose a valid puzzle theme."}), 400
+    if len(excluded_ids) > 9 or any(not value or len(value) > 100 for value in excluded_ids):
+        return jsonify({"error": "Invalid previous puzzle set."}), 400
+
+    client = get_supabase_with_auth(get_bearer_token(request))
+    # Draw near the player's overall rating; SQL widens the window if too few puzzles are close.
+    try:
+        rating = (get_user_info(client) or {}).get("rating")
+    except Exception:
+        app.logger.exception("Rating lookup failed; drawing the puzzle set without it")
+        rating = None
+    target_rating = round(rating) if isinstance(rating, (int, float)) and not isinstance(rating, bool) else None
+    try:
+        puzzles = client.rpc("get_random_puzzle_set_by_themes", {
+            "theme_filters": themes, "excluded_ids": excluded_ids, "target_rating": target_rating,
+        }).execute().data or []
+    except Exception:
+        app.logger.exception("Puzzle set lookup failed")
+        return jsonify({"error": "Could not load the puzzles. Please try again."}), 500
+
+    if len(puzzles) != 9:
+        return jsonify({"error": "Not enough puzzles available for this theme."}), 404
+    return jsonify([{
+        "puzzleid": puzzle["PuzzleId"], "fen": puzzle["FEN"], "moves": puzzle["Moves"],
+        "rating": puzzle["Rating"], "themes": puzzle["Themes"],
+    } for puzzle in puzzles]), 200
+
 
 # Get puzzle by puzzle id
 @app.route("/puzzles/<puzzle_id>/", methods=["GET"])
@@ -644,9 +748,6 @@ def completed_puzzle_route():
     puzzle_rating = puzzle["Rating"]
     new_rating = round(update_elo(student_rating, puzzle_rating, int(completed)))
     rating_gain = new_rating - student_rating
-    
-    # Edit as needed
-    currency_gain = 1000
 
     # Basic validation
     if not puzzle_id or not student_id or not isinstance(completed, bool):
@@ -656,8 +757,7 @@ def completed_puzzle_route():
 
     update_user_info(supabase, token, update_info={ "rating": new_rating, "puzzles_completed": puzzles_completed + 1 })
 
-    update_currency(supabase, token, currency_gain)
-
+    # No blitz per puzzle: blitz comes from claiming a finished Rated board (/puzzles/board-reward).
     theme_updates = update_theme_ratings(supabase, g.user_id, puzzle.get("Themes"), puzzle_rating, completed)
 
     if not result:
@@ -669,8 +769,20 @@ def completed_puzzle_route():
         "theme_ratings": theme_updates
     }), 201
 
-# -------- LESSONS (CONTENT SUBTEAM) --------
+# Blitz for finishing all nine puzzles on a Rated board. The app tracks the board, so this trusts it.
+BOARD_REWARD = 1000
 
+@app.route("/puzzles/board-reward", methods=["POST"])
+@require_auth
+def board_reward_route():
+    token = get_bearer_token(request)
+    supabase = get_supabase_with_auth(token)
+    if not update_currency(supabase, token, BOARD_REWARD):
+        return jsonify({"error": "Could not add the reward. Please try again."}), 500
+    shop = get_shop_data(supabase) or {}
+    return jsonify({"currency": shop.get("currency")}), 201
+
+# -------- LESSONS (CONTENT SUBTEAM) --------
 lessons = [
     {
         'id': 1,
@@ -942,24 +1054,44 @@ def route_delete_classroom(classroom_id):
 
 # -------- STUDENT CLASSROOM MEMBERSHIP --------
 
+@app.route("/classrooms/me", methods=["GET", "DELETE"])
+@require_auth
+def route_my_classroom():
+    client = get_supabase_with_auth(get_bearer_token(request))
+    try:
+        if request.method == "DELETE":
+            leave_classroom(g.user_id, client)
+            return jsonify({"classroom": None})
+        return jsonify({"classroom": get_student_classroom(g.user_id, client)})
+    except MembershipError as error:
+        return jsonify({"error": str(error)}), error.status
+    except Exception:
+        app.logger.exception("Classroom membership request failed")
+        return jsonify({"error": "Could not load or update your enrollment. Please try again."}), 500
+
+
 # Join a classroom
 @app.route("/classrooms/join", methods=["POST"])
 @require_auth
 def route_join_classroom():
-    token = get_bearer_token(request)
-    supabase = get_supabase_with_auth(token)
+    data = request.get_json(silent=True)
+    join_code = data.get("join_code") if isinstance(data, dict) else None
+    if not isinstance(join_code, str):
+        return jsonify({"error": "Enter a six-character classroom code."}), 400
+    join_code = join_code.strip().upper()
+    if len(join_code) != 6 or any(c not in string.ascii_uppercase + string.digits for c in join_code):
+        return jsonify({"error": "Enter a six-character classroom code."}), 400
 
-    data = request.json
-
-    student_uid = data["student_uid"]
-    join_code = data["join_code"]
-
-    classroom_id = join_classroom(student_uid, join_code, supabase)
-
-    if classroom_id is None:
-        return jsonify({"error": "Invalid join code"}), 400
-
-    return jsonify({"classroom_id": classroom_id})
+    client = get_supabase_with_auth(get_bearer_token(request))
+    try:
+        # Membership always belongs to the verified user, never a caller-supplied ID.
+        classroom = join_classroom(g.user_id, join_code, client)
+        return jsonify({"classroom_id": classroom["classroom_id"], "classroom": classroom})
+    except MembershipError as error:
+        return jsonify({"error": str(error)}), error.status
+    except Exception:
+        app.logger.exception("Classroom enrollment failed")
+        return jsonify({"error": "Could not enroll in this classroom. Please try again."}), 500
 
 # Get students in a classroom
 @app.route("/classrooms/<classroom_id>/students", methods=["GET"])
@@ -1137,7 +1269,11 @@ def dev_set_items():
 def main():
     # 0.0.0.0 so a phone on the same Wi-Fi can reach this machine. 127.0.0.1 is loopback only.
     # Default off 5000: macOS AirPlay Receiver already listens on *:5000 and answers with AirTunes.
-    app.run(debug=True, host="0.0.0.0", port=int(os.getenv("PORT", 5050)))
+    app.run(
+        host=os.getenv("HOST", "0.0.0.0"),
+        port=int(os.getenv("PORT", 5050)),
+        debug=True,
+    )
 
 if __name__ == "__main__":
     main()
