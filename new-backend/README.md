@@ -33,12 +33,31 @@ A connection error means it isn't up. (`Server: AirTunes` means macOS AirPlay ha
 |---|---|
 | `SUPABASE_URL` | Your Supabase project URL |
 | `SUPABASE_KEY` | The **anon** key — not the service-role key |
-| `SUPABASE_SERVICE_KEY` | The service-role key. **Server-side only.** Used only for the backend-only facts records (`facts/build_all_records.py`, `records_api.get_records`); see [facts/README.md](facts/README.md) |
+| `SUPABASE_SERVICE_KEY` | The server-only service-role key used for stored facts records and saving generated hints |
 | `OPEN_ROUTER_KEY` | OpenRouter key, for AI hint generation |
 | `PORT` | Optional, defaults to `5050`; use `5050` to match the app |
 | `DEV_TOOLS` | Optional. `1` enables the dev console at `/dev` and its endpoints; anything else makes them 404 |
 
 > Note the name is `OPEN_ROUTER_KEY`, not `OPENROUTER_API_KEY`. Easy to get wrong.
+
+## Generate hints
+
+From `new-backend/`:
+
+```bash
+uv run python generate_hints.py --puzzle-ids 00AhO 01F1N --dry-run
+uv run python generate_hints.py --offline --dry-run
+```
+
+The first command uses GPT-4o mini through OpenRouter. It’s the model the existing hint
+route used and was selected for short, low-cost responses. The script reads stored facts
+when a service key is available and can also use the demo records or the mini-puzzle CSV.
+The second command checks the templates locally with no network calls. Omitting puzzle IDs
+runs the five demos. Dry-run output includes the cleaned references for side-by-side review.
+
+Apply [sql/hints.sql](sql/hints.sql) before using save mode. A run without `--dry-run`
+upserts one row per player move with the service-role key. The GET hint route generates
+hints on demand and returns the Concept hint in `hint` alongside the full `tiers` list.
 
 ## How auth works
 
