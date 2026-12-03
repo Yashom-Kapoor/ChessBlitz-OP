@@ -73,11 +73,11 @@ export const KEY_TERM_DEFINITIONS = [
   },
   {
     term: 'Checkmate',
-    definition: "The king is attacked and can't escape — you win!",
+    definition: "The king is attacked and can't escape. You win!",
   },
   {
     term: 'Stalemate',
-    definition: "No moves left, but the king isn't in check — it's a draw",
+    definition: "No moves left, but the king isn't in check. It's a draw",
   },
   {
     term: 'Hanging Piece',

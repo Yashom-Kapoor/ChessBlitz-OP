@@ -25,8 +25,8 @@ Puzzle UI shows the Defender theme as **Removing Defender**.
 | Term | Definition |
 | --- | --- |
 | Check | The king is under attack and has to get safe |
-| Checkmate | The king is attacked and can’t escape — you win! |
-| Stalemate | No moves left, but the king isn’t in check — it’s a draw |
+| Checkmate | The king is attacked and can’t escape. You win! |
+| Stalemate | No moves left, but the king isn’t in check. It’s a draw |
 | Hanging Piece | A piece you can take for free |
 | Capture | Taking an enemy piece by landing on its square |
 | Defend | Protecting a piece or square so it stays safe |
@@ -41,6 +41,6 @@ Puzzle UI shows the Defender theme as **Removing Defender**.
 
 ## Helpers
 
-- `ALL_DEFINITIONS` — themes and key terms together
-- `definitionForThemeKey(themeKey)` — look up a theme blurb
-- `definitionForTerm(term)` — look up a glossary blurb
+- `ALL_DEFINITIONS`: themes and key terms together
+- `definitionForThemeKey(themeKey)`: look up a theme blurb
+- `definitionForTerm(term)`: look up a glossary blurb
