@@ -11,6 +11,15 @@ START LESSON PROMOTION
 
 Let’s take a look at that pawn. It’s so close to the end of the board. But wait… if it gets there, it can become a queen! Can you push it through?
 
+***QUIZ***
+
+? What happens when a pawn reaches the last rank?
++ It can turn into a queen (or another piece)
+- It disappears from the board
+- It has to stay a pawn forever
+- It swaps places with the king
+! Promotion lets a pawn become a queen, rook, bishop, or knight — usually a queen.
+
 ***PUZZLE***
 
 NkJkB

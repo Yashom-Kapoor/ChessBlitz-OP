@@ -11,6 +11,15 @@ START LESSON PIN
 
 Let’s take a look at that piece sitting in front of something more valuable. But wait… if it moves, the piece behind it falls. Can you pin it in place?
 
+***QUIZ***
+
+? What is a pin?
++ When a piece can’t move without leaving something bigger in danger
+- When one move attacks two pieces at once
+- When you promote a pawn to a queen
+- When the king is trapped on the back rank
+! In a pin, the piece in front is stuck because moving it would expose a more valuable piece behind it.
+
 ***PUZZLE***
 
 WZ63c

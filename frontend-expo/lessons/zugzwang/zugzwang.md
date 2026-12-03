@@ -11,6 +11,15 @@ START LESSON ZUGZWANG
 
 Let’s take a look at that king. He’s stuck next to the other king, and it’s his turn to move. But wait… every square he can go to looks bad for him. When it’s your turn and every move hurts you, that’s called zugzwang. Can you make him move so we can win the pawn?
 
+***QUIZ***
+
+? What is zugzwang?
++ When it’s your turn and every move makes things worse
+- When you can castle either side
+- When a pawn can capture two ways
+- When you have an extra queen
+! In zugzwang you’d rather pass — but you must move, and every choice helps the opponent.
+
 ***PUZZLE***
 
 wAalE

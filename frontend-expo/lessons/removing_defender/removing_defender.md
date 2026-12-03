@@ -11,6 +11,15 @@ START LESSON REMOVING THE DEFENDER
 
 Let’s take a look at that valuable piece. It looks safe… but wait. Something else is protecting it. What if you remove the defender first?
 
+***QUIZ***
+
+? What does “removing the defender” mean?
++ Taking away the piece that was protecting something, then winning that something
+- Moving your king to a safer square
+- Castling before you attack
+- Promoting a pawn as fast as possible
+! Knock out the guard first, then the piece it was defending falls next.
+
 ***PUZZLE***
 
 S3MOd

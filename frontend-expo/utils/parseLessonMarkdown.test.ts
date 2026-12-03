@@ -77,7 +77,7 @@ done
 `;
 
     const segments = parseLessonMarkdown(md);
-    expect(segments).toEqual(md.split(/(\*\*\*PAGE\*\*\*|\*\*\*PUZZLE\*\*\*)/));
+    expect(segments).toEqual(md.split(/(\*\*\*PAGE\*\*\*|\*\*\*PUZZLE\*\*\*|\*\*\*QUIZ\*\*\*)/));
     expect(lessonStepCount(segments)).toBe(3);
   });
 

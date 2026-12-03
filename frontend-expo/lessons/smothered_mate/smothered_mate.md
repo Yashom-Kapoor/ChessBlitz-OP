@@ -11,6 +11,15 @@ START LESSON SMOTHERED MATE
 
 Let’s take a look at that king. He’s surrounded by his own pieces. But wait… that means he has nowhere to run. Can a knight deliver mate when the king is smothered?
 
+***QUIZ***
+
+? What is smothered mate?
++ Mate where the king can’t escape because his own pieces block him
+- Mate delivered only by two rooks
+- Mate after both sides castle
+- Mate by promoting a pawn on the spot
+! The king is packed in by his own army — often a knight delivers the final check.
+
 ***PUZZLE***
 
 AosR4

@@ -11,6 +11,15 @@ START LESSON TRAPPED PIECE
 
 Let’s take a look at that piece. It looks free… but wait. Check its escapes. Does it actually have anywhere safe to go? Can you trap it?
 
+***QUIZ***
+
+? What is a trapped piece?
++ A piece that has nowhere safe to run when you attack it
+- A piece that just got promoted
+- A piece protected by two pawns
+- A piece that can jump over others
+! If every escape square is covered or blocked, the piece is trapped — attack it and win it.
+
 ***PUZZLE***
 
 moia5

@@ -11,6 +11,15 @@ START LESSON BACK RANK MATE
 
 Let’s take a look at that king. Notice how he's all safe behind those 3 pawns? But wait, it doesn’t look like he has anywhere to go. It’s White's turn. Try sliding the queen down to attack the king.
 
+***QUIZ***
+
+? What is back rank mate?
++ Mating a king trapped behind his own pawns on the back rank
+- Mating with only knights and bishops
+- Promoting a pawn while giving check
+- Capturing the queen on the first move
+! On the back rank, the king’s own pawns can block every escape — a rook or queen check can finish it.
+
 ***PUZZLE***
 
 1gbAf

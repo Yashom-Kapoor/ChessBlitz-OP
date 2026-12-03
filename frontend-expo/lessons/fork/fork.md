@@ -11,6 +11,15 @@ START LESSON FORK
 
 Let’s take a look at those two pieces. They’re sitting on squares that one piece can attack at the same time. But wait… is there a move that hits both of them? Try to find a fork!
 
+***QUIZ***
+
+? What is a fork?
++ When one move attacks two pieces at once
+- When you castle to keep the king safe
+- When a pawn reaches the last rank
+- When the king has no legal moves
+! A fork is one move that hits two targets at the same time — they can’t both be saved.
+
 ***PUZZLE***
 
 i7DrJ
