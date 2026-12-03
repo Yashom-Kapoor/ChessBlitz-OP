@@ -1,0 +1,112 @@
+import json
+import unittest
+from unittest.mock import Mock, patch
+
+from generate_hints import HERE, generate_move, get_records, main, select_examples
+from hint_validation import HintValidator
+
+EXAMPLES = json.loads((HERE / "hint_examples.json").read_text())
+
+# Original excerpts quoted in the spec, including text absent from the UI placeholder files.
+ORIGINAL_SPOILERS = (
+    ("00AhO", 2, 2, "Look for a queen move."),
+    ("04E5q", 2, 2, "Look for a rook move."),
+    ("00Kia", 3, 3, "Take the enemy queen."),
+    ("0cUVg", 3, 3, "Move your pawn one more square."),
+)
+
+
+class HintGeneratorTests(unittest.TestCase):
+    def test_cleaned_examples_pass(self):
+        for puzzle_id, moves in EXAMPLES.items():
+            for record, tiers in zip(get_records(puzzle_id, {}), moves, strict=True):
+                validator = HintValidator(record)
+                for tier, hint in enumerate(tiers, 1):
+                    with self.subTest(puzzle_id=puzzle_id, move=record["move_index"], tier=tier):
+                        self.assertEqual([], validator.check(tier, hint))
+
+    def test_original_spoilers_fail(self):
+        for puzzle_id, index, tier, hint in ORIGINAL_SPOILERS:
+            with self.subTest(puzzle_id=puzzle_id):
+                validator = HintValidator(get_records(puzzle_id, {})[index - 1])
+                self.assertTrue(validator.check(tier, hint))
+
+    def test_blind_examples_exclude_entire_puzzle(self):
+        for puzzle_id, moves in EXAMPLES.items():
+            selected = select_examples(puzzle_id, 1, EXAMPLES)
+            self.assertEqual(len(selected), 3)
+            self.assertFalse(any(example in moves for example in selected))
+
+    def test_checks_facts_and_move(self):
+        validator = HintValidator(get_records("00AhO", {})[1])
+        self.assertEqual([], validator.check(2, "Can the enemy queen escape?"))
+        self.assertTrue(validator.check(2, "Can your rook attack?"))
+        self.assertTrue(validator.check(4, "Play Ra7."))
+        self.assertTrue(validator.check(4, "Play Ra8#."))
+        self.assertTrue(validator.check(5, "Your knight is on h5."))
+        self.assertTrue(validator.check(3, "Take your rook to A-eight."))
+        self.assertEqual([], validator.check(4, "Play f8a8."))
+
+    def test_retry_only_replaces_invalid_tiers(self):
+        record = get_records("00AhO", {})[0]
+        valid = EXAMPLES["00AhO"][0]
+        bad = ["Play Bb7.", valid[1], valid[2], "Play Qa7.", valid[4]]
+        ask = Mock(side_effect=[json.dumps(bad), json.dumps([*valid[:3], "No.", valid[4]])])
+        result = generate_move(record, EXAMPLES, ask)
+        self.assertEqual(result["tiers"], valid)
+        self.assertEqual(result["source"], "llm")
+        self.assertEqual(set(result["first_failures"]), {1, 4})
+        self.assertEqual(set(result["fallback"]), {4})
+        self.assertEqual(ask.call_count, 2)
+
+    def test_retry_call_failure_uses_all_templates(self):
+        record = get_records("00AhO", {})[0]
+        valid = EXAMPLES["00AhO"][0]
+        ask = Mock(side_effect=[json.dumps(["", *valid[1:]]), RuntimeError()])
+        result = generate_move(record, EXAMPLES, ask)
+        self.assertEqual(result["source"], "template")
+        self.assertEqual(len(result["fallback"]), 5)
+
+    def test_dry_run_does_not_save(self):
+        with patch("generate_hints.save_hints") as save, patch("builtins.print"):
+            self.assertEqual(main(["--puzzle-ids", "00AhO", "--dry-run", "--templates-only"]), 0)
+            save.assert_not_called()
+
+    def test_get_hint_uses_generator_and_preserves_legacy_hint(self):
+        with patch.dict("os.environ", {
+            "SUPABASE_URL": "https://example.supabase.co",
+            "SUPABASE_KEY": "test-key",
+        }):
+            from backend import app as api
+
+        puzzle = {
+            "FEN": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+            "Moves": "g8f6 h5f7",
+            "Themes": "mate mateIn1",
+        }
+        tiers = [
+            "Where could you make a threat?",
+            "Look for checkmate.",
+            "Look at your queen.",
+            "Play Qxf7#.",
+            "Qxf7# is checkmate.",
+        ]
+        ask = Mock(return_value=json.dumps(tiers))
+        client = api.app.test_client()
+        with (
+            patch.object(api, "get_puzzle_by_id", return_value=puzzle),
+            patch.object(api, "openrouter_client", return_value=ask),
+            patch("generate_hints.save_hints") as save,
+        ):
+            response = client.get("/puzzles/00qqD/hints/2")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json(), {"hint": tiers[1], "tiers": tiers, "source": "llm"})
+            self.assertEqual(ask.call_args.args[0]["record"]["move_index"], 1)
+            self.assertEqual(client.get("/puzzles/00qqD/hints/1").status_code, 400)
+            self.assertEqual(client.get("/puzzles/00qqD/hints/4").status_code, 400)
+            ask.assert_called_once()
+            save.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
