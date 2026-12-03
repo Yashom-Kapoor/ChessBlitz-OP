@@ -11,6 +11,15 @@ START LESSON DISCOVERED ATTACK
 
 Let’s take a look at that line of attack. Something powerful is lined up, but another piece is in the way. But wait… if that piece steps aside, a hidden attack appears. Can you find the discovered attack?
 
+***QUIZ***
+
+? What is a discovered attack?
++ Moving one piece so another piece suddenly attacks through the open line
+- Capturing a piece that isn’t protected
+- Trading queens on purpose
+- Moving the king two squares when castling
+! Slide one piece out of the way and the piece behind it “discovers” an attack along the opened line.
+
 ***PUZZLE***
 
 Es0wV

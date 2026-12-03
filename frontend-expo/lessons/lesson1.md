@@ -11,6 +11,15 @@ piece them (move them)
 more info about bla bla bla bla 
 
 
+***QUIZ***
+
+? How does a knight jump?
++ Two squares one way, then one square sideways (an L)
+- Any number of squares straight like a rook
+- One square in any direction like a king
+- Only diagonally like a bishop
+! The knight is the only piece that jumps — think “two, then one,” like drawing an L.
+
 ***PUZZLE***
 
 00rHa

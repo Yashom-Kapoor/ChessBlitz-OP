@@ -10,6 +10,7 @@ import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } fr
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Markdown from 'react-native-markdown-display';
 import LessonPuzzle from "@/components/puzzles/LessonPuzzle";
+import LessonQuiz from "@/components/lessons/LessonQuiz";
 
 function resolveLessonAsset(lessonKey: string) {
   if (lessonFiles[lessonKey]) {
@@ -197,6 +198,19 @@ export default function Lesson() {
                     </ScrollView>
                 </BackgroundContext>
             </GestureHandlerRootView>
+        );
+    }
+
+    if (marker === '***QUIZ***') {
+        return (
+            <LessonQuiz
+                key={`quiz-${page}`}
+                quizText={body}
+                page={page}
+                isLastPage={page === stepCount}
+                pageBack={pageBack}
+                pageForward={pageForward}
+            />
         );
     }
 

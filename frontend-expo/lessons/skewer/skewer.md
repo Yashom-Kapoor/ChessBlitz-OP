@@ -11,6 +11,15 @@ START LESSON SKEWER
 
 Look at the king, he’s standing in front of his rook but also super far away. Maybe there’s a way we can get him to run away and get to that lonely rook? How can we get the king to move out of the way?
 
+***QUIZ***
+
+? What is a skewer?
++ When you attack a valuable piece and win the one behind it
+- When a knight jumps in an L shape
+- When both kings castle on the same turn
+- When a pawn captures sideways
+! A skewer lines up two pieces: the valuable one must move, and you take the piece behind it.
+
 ***PUZZLE***
 
 7f4E0

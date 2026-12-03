@@ -70,23 +70,41 @@ const ChessboardDemo = forwardRef<ChessboardDemoRef, ChessboardDemoProps>((props
 
         const getPuzzle = async () => {
             try {
-                const data = await (props.puzzleId
-                    ? fetchPuzzle(props.puzzleId)
-                    : fetchRandomPuzzle(props.puzzleTheme));
+                let data: any | undefined;
+
+                if (props.puzzleId) {
+                    try {
+                        data = await fetchPuzzle(props.puzzleId);
+                    } catch {
+                        // Fall through to themed / unthemed random puzzle
+                    }
+                }
+
+                if (!data && props.puzzleTheme) {
+                    try {
+                        data = await fetchRandomPuzzle(props.puzzleTheme);
+                    } catch {
+                        // Fall through to unthemed random puzzle
+                    }
+                }
+
+                if (!data) {
+                    data = await fetchRandomPuzzle();
+                }
 
                 if (!isActive) {
                     return;
                 }
 
-                setPuzzle(data); // Set the puzzle data
+                setPuzzle(data);
                 props.onPuzzleLoaded?.(data);
             } catch (err) {
                 if (isActive) {
-                    setError(err instanceof Error ? err.message : 'An unknown error occurred'); // Set the error message
+                    setError(err instanceof Error ? err.message : 'An unknown error occurred');
                 }
             } finally {
                 if (isActive) {
-                    setLoading(false); // Stop loading
+                    setLoading(false);
                 }
             }
         };

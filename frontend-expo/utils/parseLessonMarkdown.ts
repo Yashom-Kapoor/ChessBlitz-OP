@@ -3,9 +3,9 @@ export type LessonSegment = string;
 const PACKAGE_STAGE_RE =
   /(?:^|\n)(#\s+[^\n]+)\s*\n+##\s*Instruction\s*\n([\s\S]*?)\n\*\*PUZZLE\*\*\s*\n+\s*([A-Za-z0-9]+)\s*(?:\n+##\s*Feedback\s*\n([\s\S]*?))?(?=\n#\s+[^#]|\s*$)/gi;
 
-const LEGACY_MARKER_RE = /\*\*\*PAGE\*\*\*|\*\*\*PUZZLE\*\*\*/;
+const LEGACY_MARKER_RE = /\*\*\*PAGE\*\*\*|\*\*\*PUZZLE\*\*\*|\*\*\*QUIZ\*\*\*/;
 
-/** Number of PAGE/PUZZLE steps in a split-shaped segments array. */
+/** Number of PAGE/PUZZLE/QUIZ steps in a split-shaped segments array. */
 export function lessonStepCount(segments: LessonSegment[]): number {
   if (!segments.length) return 0;
   return Math.max(0, Math.floor((segments.length - 1) / 2));
@@ -41,7 +41,7 @@ function parsePackageFormat(markdown: string): LessonSegment[] | null {
 
 /**
  * Parse lesson markdown into segments shaped like
- * `text.split(/(\*\*\*PAGE\*\*\*|\*\*\*PUZZLE\*\*\*)/)`.
+ * `text.split(/(\*\*\*PAGE\*\*\*|\*\*\*PUZZLE\*\*\*|\*\*\*QUIZ\*\*\*)/)`.
  * Supports legacy markers and content-team package format without rewriting files.
  */
 export function parseLessonMarkdown(markdown: string | null | undefined): LessonSegment[] {
@@ -51,7 +51,7 @@ export function parseLessonMarkdown(markdown: string | null | undefined): Lesson
   }
 
   if (LEGACY_MARKER_RE.test(text)) {
-    const segments = text.split(/(\*\*\*PAGE\*\*\*|\*\*\*PUZZLE\*\*\*)/);
+    const segments = text.split(/(\*\*\*PAGE\*\*\*|\*\*\*PUZZLE\*\*\*|\*\*\*QUIZ\*\*\*)/);
     if (lessonStepCount(segments) > 0) {
       return segments;
     }
