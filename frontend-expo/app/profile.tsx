@@ -10,15 +10,75 @@ import { useUser } from '@/context/UserContext';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, StyleSheet, Switch, RefreshControl, Platform, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, StyleSheet, Switch, RefreshControl, Platform, ActivityIndicator, Alert, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { supabase } from '@/api/SupabaseClient';
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { waitForPendingCompletion } from '@/utils/pendingCompletion';
 import { DANGER_BUTTON } from '@/constants/Colors';
-import HomeIcon from '@/components/home/HomeIcon';
-import ChunkyButton from '@/components/ui/ChunkyButton';
+import HomeIcon, { type HomeIconName } from '@/components/home/HomeIcon';
 import type { Theme } from '@/constants/Themes';
+
+function SectionLabel({
+  icon,
+  label,
+  size,
+  color,
+  textStyle,
+  style,
+}: {
+  icon: HomeIconName;
+  label: string;
+  size: number;
+  color: string;
+  textStyle: StyleProp<TextStyle>;
+  style: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={style}>
+      <HomeIcon name={icon} size={size} color={color} />
+      <Text style={[textStyle, { color }]}>{label}</Text>
+    </View>
+  );
+}
+
+function StatCard({
+  label,
+  icon,
+  value,
+  theme,
+  isTablet,
+  labelStyle,
+  valueStyle,
+  cardStyle,
+  rowStyle,
+  iconSize,
+  muted,
+  accent,
+}: {
+  label: string;
+  icon: HomeIconName;
+  value: React.ReactNode;
+  theme: Theme;
+  isTablet: boolean;
+  labelStyle: StyleProp<TextStyle>;
+  valueStyle: StyleProp<TextStyle>;
+  cardStyle: StyleProp<ViewStyle>;
+  rowStyle: StyleProp<ViewStyle>;
+  iconSize: number;
+  muted: string;
+  accent: string;
+}) {
+  return (
+    <InfoBox style={cardStyle} theme={theme} isTablet={isTablet}>
+      <Text style={[labelStyle, { color: muted, textAlign: 'center' }]}>{label}</Text>
+      <View style={rowStyle}>
+        <HomeIcon name={icon} size={iconSize} color={accent} />
+        <Text style={[valueStyle, { color: accent }]}>{value}</Text>
+      </View>
+    </InfoBox>
+  );
+}
 
 const InfoBox = ({
   children,
@@ -186,109 +246,38 @@ export default function ProfileScreen() {
     setNotifications(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const gap = isTablet ? 30 : 20;
+  const muted = `${theme.primaryText}99`;
+
   const localStyles = StyleSheet.create({
-    header: {
-      alignItems: 'center',
-      paddingVertical: 20,
-    },
-    avatarContainer: {
-      alignItems: 'center',
-      gap: 10,
-      marginBottom: isTablet ? 30 : 15,
-    },
-    editButton: {
-      marginTop: 10,
-    },
-    generalInfoBox: {
-      marginTop: 16,
-    },
-    infoRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: 16,
-    },
-    icon: {
-      marginRight: 12,
-    },
-    infoContent: {
-      flex: 1,
-    },
-    infoValue: {
-      color: theme.primaryText,
-    },
+    header: { flexDirection: 'row', alignItems: 'center', gap, marginBottom: gap },
+    avatarBusy: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+    headerText: { flex: 1, gap: 4 },
     input: {
       color: theme.primaryText,
       borderBottomWidth: 1,
       borderBottomColor: theme.buttonShadow,
       paddingVertical: 4,
     },
-    divider: {
-      height: 1,
-      backgroundColor: `${theme.primaryText}20`,
-      marginVertical: 20,
-    },
-    statsRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-around',
-      alignItems: 'center',
-      marginBottom: 20,
-    },
-    statItem: {
-      alignItems: 'center',
-      flex: 1,
-    },
-    statDivider: {
-      width: 1,
-      height: 60,
-      backgroundColor: theme.buttonShadow,
-    },
-    statValue: {
-      color: theme.primaryText,
-      marginTop: 8,
-    },
-    statLabel: {
-      color: `${theme.primaryText}60`,
-      marginTop: 4,
-      textAlign: 'center',
-    },
-    bottomSpacing: {
-      height: 30,
-    },
-    notificationsBox: {
-      marginTop: 24,
-    },
-    notificationsTitle: {
-      marginBottom: isTablet ? 16 : 12,
-    },
-    notificationRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginVertical: 6,
-    },
-    notificationLabel: {
-      color: theme.primaryText,
-    },
-        // --- Enroll / Unenroll box ---
-    enrollBox: {
-      marginTop: 24,
-    },
-        logoutContainer: {
-      marginTop: 24,
-      alignItems: 'center',
-    },
-    logoutButton: {
-      alignSelf: 'stretch',
-    },
-
+    gear: { padding: 6 },
+    section: { marginTop: gap },
+    sectionLabel: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: isTablet ? 16 : 12, marginLeft: 10 },
+    statsRow: { flexDirection: 'row', gap },
+    statCard: { flex: 1, alignItems: 'center', gap: isTablet ? 16 : 12 },
+    statRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    notificationRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 6 },
+    signOut: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: gap + 10, marginLeft: 10, alignSelf: 'flex-start' },
+    bottomSpacing: { height: 30 },
   });
+
+  const avatarSize = isTablet ? 120 : 100;
 
   return (
     <GestureHandlerRootView style={styles.contentContainer}>
       <ThemeBackground>
-        <ScrollView 
+        <ScrollView
           // The solid header floats over the top, so the content starts just below it.
-          contentContainerStyle={[styles.scrollContainer, { marginTop: 0, paddingTop: headerHeight + (isTablet ? 30 : 20) }]}
+          contentContainerStyle={[styles.scrollContainer, { marginTop: 0, paddingTop: headerHeight + gap }]}
           scrollIndicatorInsets={{ top: headerHeight }}
           refreshControl={
             <RefreshControl
@@ -299,27 +288,39 @@ export default function ProfileScreen() {
             />
           }
         >
-          {/* Header Section */}
+          {/* Header: avatar · name + email · gear (edit) */}
           <View style={localStyles.header}>
             {isGuest ? (
-              <View style={localStyles.avatarContainer}>
-                <Avatar name={userData.name} uri={null} size={isTablet ? 120 : 100} />
-              </View>
-            ) : (<>
-            <TouchableOpacity style={localStyles.avatarContainer} onPress={handleChangePhoto}
-              disabled={uploadingPhoto || !userData.userId} accessibilityRole="button"
-              accessibilityLabel="Change profile photo"
-              accessibilityState={{ disabled: uploadingPhoto || !userData.userId, busy: uploadingPhoto }}>
-              <Avatar name={userData.name} uri={userData.avatarUrl} size={isTablet ? 120 : 100} />
-              {uploadingPhoto && <ActivityIndicator color={theme.primaryText} />}
-              <Text style={[styles.b, { color: theme.primaryText }]}>
-                {uploadingPhoto ? 'Updating photo…' : 'Change photo'}
-              </Text>
-            </TouchableOpacity>
-            <ChunkyButton size="sm" color={theme.panel} textColor={theme.primaryText}
-              title={isEditing ? 'Save' : 'Edit Profile'} style={localStyles.editButton}
-              onPress={() => setIsEditing(!isEditing)} />
-            </>)}
+              <Avatar name={userData.name} uri={null} size={avatarSize} />
+            ) : (
+              <TouchableOpacity onPress={handleChangePhoto}
+                disabled={uploadingPhoto || !userData.userId} accessibilityRole="button"
+                accessibilityLabel="Change profile photo"
+                accessibilityState={{ disabled: uploadingPhoto || !userData.userId, busy: uploadingPhoto }}>
+                <Avatar name={userData.name} uri={userData.avatarUrl} size={avatarSize} />
+                {uploadingPhoto && <View style={localStyles.avatarBusy}>
+                  <ActivityIndicator color={theme.primaryText} />
+                </View>}
+              </TouchableOpacity>
+            )}
+            <View style={localStyles.headerText}>
+              {isEditing ? (<>
+                <TextInput accessibilityLabel="Name" style={[styles.h4, localStyles.input]}
+                  value={userData.name} onChangeText={(text) => updateUserData({ name: text })} />
+                <TextInput accessibilityLabel="Email" style={[styles.b, localStyles.input]}
+                  value={userData.email} onChangeText={(text) => updateUserData({ email: text })}
+                  keyboardType="email-address" autoCapitalize="none" />
+              </>) : (<>
+                <Text numberOfLines={2} style={[styles.h1, { color: theme.primaryText }]}>{userData.name}</Text>
+                {!isGuest && <Text numberOfLines={1} style={[styles.b, { color: muted }]}>{userData.email}</Text>}
+              </>)}
+            </View>
+            {!isGuest && (
+              <TouchableOpacity style={localStyles.gear} onPress={() => setIsEditing(!isEditing)}
+                accessibilityRole="button" accessibilityLabel={isEditing ? 'Save profile' : 'Edit profile'}>
+                <HomeIcon name={isEditing ? 'check' : 'settings'} size={iconSize + 4} color={theme.primaryText} />
+              </TouchableOpacity>
+            )}
           </View>
 
           {isGuest && (
@@ -329,130 +330,62 @@ export default function ProfileScreen() {
             </InfoBox>
           )}
 
-          {/* General Information Box */}
-          <InfoBox style={localStyles.generalInfoBox} theme={theme} isTablet={isTablet}>
-            <Text
-              style={[
-                styles.h2,
-                { color: theme.primaryText, marginBottom: isTablet ? 20 : 15 },
-              ]}
-            >
-              General Information
-            </Text>
-
-            <View style={localStyles.infoRow}>
-              <View style={localStyles.icon}><HomeIcon name="person" size={iconSize} color={theme.primaryText} /></View>
-              <View style={localStyles.infoContent}>
-                <Text style={[styles.h6, { color: `${theme.primaryText}60` }]}>Name</Text>
-                {isEditing ? (
-                  <TextInput
-                    style={[styles.h5, localStyles.input]}
-                    value={userData.name}
-                    onChangeText={(text) => updateUserData({ name: text })}
-                  />
-                ) : (
-                  <Text style={[styles.h5, localStyles.infoValue]}>{userData.name}</Text>
-                )}
-              </View>
+          <View style={localStyles.section}>
+            <SectionLabel icon="medal" label="My Progress" size={iconSize} color={theme.primaryText}
+              textStyle={styles.h4} style={localStyles.sectionLabel} />
+            <View style={localStyles.statsRow}>
+              <StatCard label="Overall rating" icon="trophy" value={userData.overallRating}
+                theme={theme} isTablet={isTablet} labelStyle={styles.h6} valueStyle={styles.h1}
+                cardStyle={localStyles.statCard} rowStyle={localStyles.statRow}
+                iconSize={statIconSize} muted={muted} accent={theme.accent} />
+              <StatCard label="Puzzles solved" icon="puzzles" value={userData.totalPuzzlesSolved}
+                theme={theme} isTablet={isTablet} labelStyle={styles.h6} valueStyle={styles.h1}
+                cardStyle={localStyles.statCard} rowStyle={localStyles.statRow}
+                iconSize={statIconSize} muted={muted} accent={theme.accent} />
             </View>
-
-            {!isGuest && <View style={localStyles.infoRow}>
-              <View style={localStyles.icon}><HomeIcon name="mail" size={iconSize} color={theme.primaryText} /></View>
-              <View style={localStyles.infoContent}>
-                <Text style={[styles.h6, { color: `${theme.primaryText}60` }]}>Email</Text>
-                {isEditing ? (
-                  <TextInput
-                    style={[styles.h5, localStyles.input]}
-                    value={userData.email}
-                    onChangeText={(text) => updateUserData({ email: text })}
-                    keyboardType="email-address"
-                  />
-                ) : (
-                  <Text style={[styles.h5, localStyles.infoValue]}>{userData.email}</Text>
-                )}
-              </View>
-            </View>}
-
-            <View style={localStyles.divider} />
-
-            {/* With no Member Since row below, a guest's stats close the card. */}
-            <View style={[localStyles.statsRow, isGuest && { marginBottom: 0 }]}>
-              <View style={localStyles.statItem}>
-                <HomeIcon name="knight" size={statIconSize} color={theme.primaryText} />
-                <Text style={[styles.h2, localStyles.statValue]}>{userData.overallRating}</Text>
-                <Text style={[styles.h6, localStyles.statLabel]}>Overall Rating</Text>
-              </View>
-              <View style={localStyles.statDivider} />
-              <View style={localStyles.statItem}>
-                <HomeIcon name="puzzles" size={statIconSize} color={theme.primaryText} />
-                <Text style={[styles.h2, localStyles.statValue]}>
-                  {userData.totalPuzzlesSolved}
-                </Text>
-                <Text style={[styles.h6, localStyles.statLabel]}>Puzzles Solved</Text>
-              </View>
-            </View>
-
-            {!isGuest && <View style={localStyles.infoContent}>
-              <Text style={[styles.h6, { color: `${theme.primaryText}60` }]}>Member Since</Text>
-              <Text style={[styles.h5, localStyles.infoValue]}>{userData.joinDate}</Text>
-            </View>}
-          </InfoBox>
-
-          {!isGuest && <InfoBox style={localStyles.generalInfoBox} theme={theme} isTablet={isTablet}>
-            <LeaderboardName key={authUserId ?? 'signed-out'} isTablet={isTablet} />
-          </InfoBox>}
-
-          {/* Notifications Box */}
-          <InfoBox style={localStyles.notificationsBox} theme={theme} isTablet={isTablet}>
-            <Text
-              style={[
-                styles.h2,
-                localStyles.notificationsTitle,
-                { color: theme.primaryText },
-              ]}
-            >
-              Notifications
-            </Text>
-
-            <View style={localStyles.notificationRow}>
-              <Text style={[styles.b, localStyles.notificationLabel]}>Lesson Reminders</Text>
-              <Switch
-                value={notifications.lessonReminders}
-                trackColor={{ true: theme.accent }}
-                onValueChange={() => toggleNotification('lessonReminders')}
-              />
-            </View>
-
-            <View style={localStyles.notificationRow}>
-              <Text style={[styles.b, localStyles.notificationLabel]}>New Puzzles</Text>
-              <Switch
-                value={notifications.newPuzzles}
-                trackColor={{ true: theme.accent }}
-                onValueChange={() => toggleNotification('newPuzzles')}
-              />
-            </View>
-
-            <View style={localStyles.notificationRow}>
-              <Text style={[styles.b, localStyles.notificationLabel]}>New Lessons</Text>
-              <Switch
-                value={notifications.newLessons}
-                trackColor={{ true: theme.accent }}
-                onValueChange={() => toggleNotification('newLessons')}
-              />
-            </View>
-          </InfoBox>
-
-          {/* Enroll / Unenroll Box */}
-          {!isGuest && <InfoBox style={localStyles.enrollBox} theme={theme} isTablet={isTablet}>
-            <ClassroomMembership isTablet={isTablet} refreshKey={classroomRefreshKey} />
-          </InfoBox>}
-          
-          {/* Log Out Button */}
-          <View style={localStyles.logoutContainer}>
-            <ChunkyButton title={loggingOut ? 'Logging out…' : 'Log Out'} accessibilityLabel="Log out"
-              onPress={handleLogout} disabled={loggingOut} color={DANGER_BUTTON}
-              style={localStyles.logoutButton} />
           </View>
+
+          <View style={localStyles.section}>
+            <SectionLabel icon="bell" label="Notifications" size={iconSize} color={theme.primaryText}
+              textStyle={styles.h4} style={localStyles.sectionLabel} />
+            <InfoBox theme={theme} isTablet={isTablet}>
+              {([
+                ['lessonReminders', 'Lesson Reminders'],
+                ['newPuzzles', 'New Puzzles'],
+                ['newLessons', 'New Lessons'],
+              ] as const).map(([key, label]) => (
+                <View key={key} style={localStyles.notificationRow}>
+                  <Text style={[styles.b, { color: theme.primaryText }]}>{label}</Text>
+                  <Switch value={notifications[key]} trackColor={{ true: theme.accent }}
+                    onValueChange={() => toggleNotification(key)} />
+                </View>
+              ))}
+            </InfoBox>
+          </View>
+
+          {!isGuest && <View style={localStyles.section}>
+            <SectionLabel icon="person" label="Leaderboard name" size={iconSize} color={theme.primaryText}
+              textStyle={styles.h4} style={localStyles.sectionLabel} />
+            <InfoBox theme={theme} isTablet={isTablet}>
+              <LeaderboardName key={authUserId ?? 'signed-out'} isTablet={isTablet} />
+            </InfoBox>
+          </View>}
+
+          {!isGuest && <View style={localStyles.section}>
+            <SectionLabel icon="classroom" label="Classroom" size={iconSize} color={theme.primaryText}
+              textStyle={styles.h4} style={localStyles.sectionLabel} />
+            <InfoBox theme={theme} isTablet={isTablet}>
+              <ClassroomMembership isTablet={isTablet} refreshKey={classroomRefreshKey} />
+            </InfoBox>
+          </View>}
+
+          {/* Sign out: a flat red row, not a chunky button (DESIGN.md). */}
+          <TouchableOpacity style={[localStyles.signOut, loggingOut && { opacity: 0.5 }]}
+            onPress={handleLogout} disabled={loggingOut}
+            accessibilityRole="button" accessibilityLabel="Log out">
+            <HomeIcon name="signOut" size={iconSize} color={DANGER_BUTTON} />
+            <Text style={[styles.h4, { color: DANGER_BUTTON }]}>{loggingOut ? 'Signing out…' : 'Sign out'}</Text>
+          </TouchableOpacity>
 
           <View style={localStyles.bottomSpacing} />
         </ScrollView>

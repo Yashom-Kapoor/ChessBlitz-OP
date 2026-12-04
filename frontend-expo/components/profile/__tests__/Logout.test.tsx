@@ -37,7 +37,7 @@ test('signs out this device once and shows progress during the request', async (
   expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
   expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
   expect(button().props.disabled).toBe(true);
-  expect(button().findByType(Text).props.children).toBe('Logging out…');
+  expect(button().findByType(Text).props.children).toBe('Signing out…');
   await act(async () => { finish({ error: null }); });
   expect(Alert.alert).not.toHaveBeenCalled();
 });

@@ -59,6 +59,9 @@ jest.mock('@/components/puzzles/SolvedPrompt', () => (props: any) => {
     return null;
 });
 
+// The board sizes itself to fit above the action bar; outside a safe-area provider, give it a phone bar.
+jest.mock('@/components/BottomBar', () => ({ useBottomBarMetrics: () => ({ height: 105 }) }));
+
 jest.mock('@/components/puzzles/PuzzleBar', () => (props: any) => {
     require('./puzzleScreen').puzzleBar.props = props;
     return null;

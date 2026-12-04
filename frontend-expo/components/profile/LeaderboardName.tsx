@@ -51,7 +51,6 @@ export default function LeaderboardName({ isTablet }: { isTablet: boolean }) {
 
   return (
     <View style={styles.container}>
-      <Text style={[textStyles.h4, { color: theme.primaryText }]}>Leaderboard nickname (optional)</Text>
       <Text style={[textStyles.h6, { color: theme.primaryText }]}>
         Shown beside your photo on rankings. Your account name stays the same.
       </Text>

@@ -9,6 +9,7 @@ import { useTheme } from '@/context/ThemeContext';
 import { useUser } from '@/context/UserContext';
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { modeColors } from '@/constants/Colors';
+import { layout } from '@/constants/Layout';
 
 
 /** Rounds the stored rating for display; anything non-numeric (e.g. while loading) shows a dash. */
@@ -39,24 +40,25 @@ export default function TopBar({ updating = false }: {
 
   // Their real first name where there is one; a nickname or "Guest" otherwise.
   const displayName = firstName(userData.name) || firstName(userData.leaderboardName) || 'Guest';
-  const fontSize = isTablet ? 28 : 16;
-  const iconSize = isTablet ? 34 : 23;
+  const header = layout(isTablet).header;
+  const { fontSize, iconSize } = header;
   const textStyle = [styles.text, { color: theme.primaryText, fontSize }];
   // Roughly a 4-digit number at this size, so the bar doesn't shift when the values come back.
   const valueWidth = Math.round(fontSize * 2.4);
 
   return (
     <View testID="top-bar" style={[styles.bar, {
-      paddingTop: insets.top + 10,
+      paddingTop: insets.top + header.paddingTop,
+      paddingBottom: header.paddingBottom,
       backgroundColor: theme.panel,
       gap: 12,
-      paddingHorizontal: isTablet ? 36 : 20,
+      paddingHorizontal: header.paddingHorizontal,
       borderBottomColor: modeColors(theme).hairline,
     }]}>
       <Pressable testID="top-bar-profile" accessibilityRole="button" accessibilityLabel="Open profile"
         onPress={() => router.navigate('/profile')}
         style={({ pressed }) => [styles.profile, pressed && { opacity: 0.6 }]}>
-        <Avatar name={displayName} uri={userData.avatarUrl} size={isTablet ? 56 : 36} />
+        <Avatar name={displayName} uri={userData.avatarUrl} size={header.avatar} />
         <Text style={[textStyle, styles.name]} numberOfLines={1}>{displayName}</Text>
       </Pressable>
       <View style={styles.stats}>
@@ -94,7 +96,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     zIndex: 1,

@@ -134,6 +134,7 @@ Take text styles from `GlobalStyle(theme, isTablet)` (`frontend-expo/context/Glo
 ## Layout
 
 - **Give some space.** Padding is there to reduce visual overload. Line things up by eye when a number doesn't work, but start from the spacing tokens: **20 on phone, 30 on tablet** for screen padding and gaps between blocks (`scrollContainer` / `gapContainer`).
+- **Tablet sizes come from `layout(isTablet)`** (`frontend-expo/constants/Layout.ts`), not new inline `isTablet ? a : b` pairs.
 - **Leave room for system UI**: safe areas, the fixed top bar, and the tab bar. Content scrolls under fixed bars. Its first and last items must still be reachable and readable where they rest on a normal screen, not only at the very bottom.
 - **Information architecture** is fixed: **Lessons · Puzzles · Home · Classroom · Shop**, plus Profile (`frontend-expo/constants/tabs.ts`).
   - Don't mix features between menus. Each tab owns its features.
@@ -147,7 +148,7 @@ Every screen has the same frame: a solid header at the top and a solid footer at
 
 - **Header.** On the tabs it's `TopBar`: **avatar and first name on the left, stats on the right**. The name is only the first word of the user's name, falling back to their leaderboard name, then "Guest". On screens pushed over the tabs (puzzles, lessons, profile) it's `ScreenHeader`: a back arrow, then a centered title. Both use safe area top + 10 and a hairline border below.
 - **No page titles on the tabs**, in the header or the content. The selected tab in the bottom bar already says where you are. Pushed screens show a plain centered title in `ScreenHeader`.
-- **Footer.** It's `BottomBar` (`components/BottomBar.tsx`), shared by the main tab bar and the puzzle action bar (`PuzzleBar`) so the two can't drift apart. Each item is a filled icon over a 12pt Nunito Bold label (scaled up on tablet), with **14pt (phone) / 40·scale (tablet) of padding above the icons**. The selected tab uses the accent. Disabled items are at 35% opacity.
+- **Footer.** It's `BottomBar` (`components/BottomBar.tsx`), shared by the main tab bar and the puzzle action bar (`PuzzleBar`) so the two can't drift apart. Each item is a filled icon over a 12pt Nunito Bold label (scaled up on tablet), with **14pt (phone) / 22pt (tablet) of padding above the icons**. Phone and tablet sizes for the header and footer live in `constants/Layout.ts` (`layout(isTablet)`); TopBar and ScreenHeader share one height. The selected tab uses the accent. Disabled items are at 35% opacity.
 
 ## Shapes
 
@@ -162,17 +163,18 @@ Small inner details like progress bars and chips may go smaller, but they should
 
 ## Components
 
-- **Icons: [Boxicons](https://boxicons.com), filled style.** Filled reads better on dark backgrounds. Use one icon family only. Don't mix in SF Symbols, Material, FontAwesome, or Ionicons in new work. The filled set in `components/home/HomeIcon.tsx` is the one to use and extend: tab icons plus `arrowLeft`, `arrowRight`, `check`, `play`, `lock`, `hint`, `undo`, `redo`, `reset`, `more`, `person`, and `mail`.
+- **Icons: [Boxicons](https://boxicons.com), filled style.** Filled reads better on dark backgrounds. Use one icon family only. Don't mix in SF Symbols, Material, FontAwesome, or Ionicons in new work. The filled set in `components/home/HomeIcon.tsx` is the one to use and extend: tab icons plus `arrowLeft`, `arrowRight`, `check`, `play`, `lock`, `hint`, `undo`, `redo`, `reset`, `more`, `person`, `mail`, `settings`, `trophy`, `bell`, and `signOut`.
 - **Cards** use the `panel` color with radius 30 and phone/tablet padding.
 - **Only pressable things are chunky.** If it's chunky, a tap must do something. If a tap does nothing, it's flat (a card or a plain row). The Puzzle Ratings rows count as pressable: they'll open each theme, and for now they sink on tap and go nowhere (`openThemePage` in `ThemeRatingsList.tsx`).
 - **Buttons: use `ChunkyButton`** (`frontend-expo/components/ui/ChunkyButton.tsx`). It's modeled on the Puzzle Ratings rows, and every button in the app is built from it:
-  - **One solid, fun color** for the face. Pick a meaningful hue: the accent for the main action on a screen, blue for Rated Puzzles, `DANGER_BUTTON` red for log out and unenroll, a theme's own color in the Shop. **No gradients.** The yellow-to-green auth gradient and the red retry gradient were removed on 2026-12-03.
+  - **One solid, fun color** for the face. Pick a meaningful hue: the accent for the main action on a screen, blue for Rated Puzzles, `DANGER_BUTTON` red for unenroll, a theme's own color in the Shop. **No gradients.** The yellow-to-green auth gradient and the red retry gradient were removed on 2026-12-03.
   - **A little 3D:** the edge is a darker copy of the face's own shape (`darken(face, EDGE_DARKEN)`) shifted straight down: 6px on phone, 8px on tablet, 4/5 for `sm`. It is not a bottom border, so corners don't slope and round buttons get a curved edge. `edge` sets a deeper one (the lesson nodes use 10/14). Pressing slides the face down onto the edge and fires a light haptic. The button's footprint never changes, so nothing around it moves.
   - **Nunito Black** label. Text is white on a colored face and `onAccent` on the accent. Pass `textColor` when the face is light, for example dark text on the auth yellow.
   - **Sizes:** `sm` (44pt, inline in forms), `md` (58pt, the default), `lg` (104pt, a row-sized button like the rating rows). Text alignment can vary: `align="left"` for row-style buttons with a trailing element.
   - `icon` + `iconPosition` (`start`/`end`) for arrows: Previous has a left arrow at the start, Next a right arrow at the end. `fill` + `radius` make shaped buttons like the round lesson nodes on the map.
   - Disabled is 50% opacity. Loading swaps the label for a spinner in the label color.
-  - **Not a ChunkyButton:** segmented toggles (`components/ui/SegmentedToggle`, the Shop's Board/Piece switcher: a panel track whose selected option is a solid face on a darker edge, Nunito Black labels), inline text links ("Continue without an account", "Use account name"), bottom bar items (`BottomBarItem`), the chessboard promotion picker.
+  - **Not a ChunkyButton:** segmented toggles (`components/ui/SegmentedToggle`, the Shop's Board/Piece switcher: a panel track whose selected option is a solid face on a darker edge, Nunito Black labels), inline text links ("Continue without an account", "Use account name"), bottom bar items (`BottomBarItem`), the chessboard promotion picker, the Profile Sign out row (a flat red `DANGER_BUTTON` row).
+- **Section label:** a filled icon beside a Black label, sitting above a card. Profile uses it for My Progress, Notifications, Leaderboard name, and Classroom.
 - Reuse what's there before building something new: `TabPage`, `TopBar`, `ScreenHeader`, `BottomBar`, `GlassBlurView`, and `ThemeBackground` in `frontend-expo/components/`.
 
 ## Do's and Don'ts

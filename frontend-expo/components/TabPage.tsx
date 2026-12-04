@@ -4,21 +4,17 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ThemeBackground from '@/components/ThemeBackground';
 import type { TabName } from '@/constants/tabs';
+import { layout } from '@/constants/Layout';
 import { useTheme } from '@/context/ThemeContext';
 import { useIsTablet } from '@/hooks/useIsTablet';
 
 /** The widest a tab page's content gets; wider screens centre it. */
-export const PAGE_MAX_WIDTH = 760;
+export const PAGE_MAX_WIDTH = layout(false).page.maxWidth;
 
 /** The space around a tab page's content, for pages that lay out their own content (`fullBleed`). */
 export function pagePadding(isTablet: boolean) {
-  return {
-    top: isTablet ? 40 : 24,
-    horizontal: isTablet ? 36 : 20,
-    bottom: 40,
-    /** Between the page's intro line and the content under it. */
-    belowHeading: isTablet ? 32 : 24,
-  };
+  const { top, horizontal, bottom, belowHeading } = layout(isTablet).page;
+  return { top, horizontal, bottom, belowHeading };
 }
 
 type TabPageProps = {

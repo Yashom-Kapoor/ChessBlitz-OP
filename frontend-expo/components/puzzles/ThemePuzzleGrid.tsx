@@ -2,6 +2,8 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { PUZZLE_BOARD } from '@/constants/PuzzleThemes';
+import { layout } from '@/constants/Layout';
+import { useIsTablet } from '@/hooks/useIsTablet';
 
 type Props = {
   /** The two piece colours, alternating like a checkerboard. */
@@ -56,6 +58,7 @@ const PATHS = Array.from({ length: 9 }, (_, index) => piecePath(index));
  * piece off the board, so the recessed well behind it shows through.
  */
 export default function ThemePuzzleGrid({ colors, title, puzzleIds, completedIds, onSelect, animate = true }: Props) {
+  const isTablet = useIsTablet();
   const clipId = `puzzle-${useId().replace(/:/g, '')}`;
 
   const solved = puzzleIds.map(id => completedIds.includes(id));
@@ -92,7 +95,7 @@ export default function ThemePuzzleGrid({ colors, title, puzzleIds, completedIds
   }, [solvedKey, animate]);
 
   return (
-    <View style={styles.frame}>
+    <View style={[styles.frame, { maxWidth: layout(isTablet).page.boardMaxWidth, maxHeight: layout(isTablet).page.boardMaxWidth }]}>
       <View style={styles.board}>
         {PATHS.map((path, index) => {
           const t = progress[index];
@@ -137,7 +140,7 @@ export default function ThemePuzzleGrid({ colors, title, puzzleIds, completedIds
 }
 
 const styles = StyleSheet.create({
-  frame: { width: '88%', maxWidth: 580, aspectRatio: 1, alignSelf: 'center', padding: 12,
+  frame: { width: '88%', aspectRatio: 1, alignSelf: 'center', padding: 12,
     borderRadius: 24, backgroundColor: PUZZLE_BOARD.frame },
   board: { flex: 1, borderRadius: 18, overflow: 'hidden', backgroundColor: PUZZLE_BOARD.well },
   piece: { position: 'absolute', width: '33.333333%', height: '33.333333%' },

@@ -78,7 +78,6 @@ export default function ClassroomMembership({ isTablet, refreshKey }: { isTablet
 
   return (
     <View style={styles.container}>
-      <Text style={[textStyles.h4, { color: theme.primaryText }]}>Enroll/Unenroll</Text>
       {loading ? <ActivityIndicator accessibilityLabel="Loading classroom" color={theme.primaryText} /> :
         classroom === undefined ? (
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Retry loading classroom" onPress={load}>

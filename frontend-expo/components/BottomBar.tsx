@@ -5,6 +5,7 @@ import { useTheme } from '@/context/ThemeContext';
 import { useIsTablet } from '@/hooks/useIsTablet';
 import HomeIcon, { HomeIconName } from './home/HomeIcon';
 import { tabletHomeScale } from './home/layout';
+import { layout } from '@/constants/Layout';
 
 /**
  * The footer every screen ends with: the main tab bar, and the action bar on puzzle screens.
@@ -16,18 +17,26 @@ export function useBottomBarMetrics() {
     const compact = !isTablet;
     const { width, height } = useWindowDimensions();
     const { bottom, left, right } = useSafeAreaInsets();
-    const scale = Math.min(tabletHomeScale(width - left - right), height / 1000);
+    const f = layout(isTablet).footer;
+    // Small phones shrink the icons a little; tablets use the fixed sizes in constants/Layout.ts.
+    const phoneScale = Math.min(tabletHomeScale(width - left - right), height / 1000);
+    const iconSize = compact ? Math.max(20, Math.min(f.iconSize, 72 * phoneScale)) : f.iconSize;
+    const side = compact ? 24 * phoneScale : f.paddingSide;
+    // A little room above the icons so they don't sit tight against the bar's top edge.
+    const paddingTop = f.paddingTop;
+    const paddingBottom = bottom + f.extraBottom;
     return {
         compact,
-        iconSize: compact ? Math.max(20, Math.min(32, 72 * scale)) : 72 * scale,
-        // A little room above the icons so they don't sit tight against the bar's top edge.
-        paddingTop: compact ? 14 : 40 * scale,
-        paddingBottom: compact ? bottom + 5 : Math.max(bottom, 79 * scale),
-        paddingLeft: left + 24 * scale,
-        paddingRight: right + 24 * scale,
-        gap: compact ? 4 : 14 * scale,
-        fontSize: compact ? 12 : 25 * scale,
-        lineHeight: compact ? 16 : 36 * scale,
+        iconSize,
+        paddingTop,
+        paddingBottom,
+        paddingLeft: left + side,
+        paddingRight: right + side,
+        gap: f.gap,
+        fontSize: f.fontSize,
+        lineHeight: f.lineHeight,
+        /** The whole bar's height, for screens that size their content to fit above it. */
+        height: paddingTop + iconSize + f.gap + f.lineHeight + paddingBottom,
     };
 }
 

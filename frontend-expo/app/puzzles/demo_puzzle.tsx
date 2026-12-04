@@ -1,4 +1,5 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useBottomBarMetrics } from '@/components/BottomBar';
 import { getPuzzleActionAvailability } from '@/components/puzzles/puzzleActions';
 import React, { useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, View, Text, StyleSheet, Pressable, Image } from 'react-native';
@@ -66,9 +67,11 @@ export default function DemoPuzzle() {
     const windowSize = useWindowDimensions();
     const [layoutSize, setLayoutSize] = useState({ width: windowSize.width, height: windowSize.height });
     const headerHeight = useHeaderHeight();
+    // Room under the board for the rating row and the action bar, measured from the bar itself.
+    const bottomBar = useBottomBarMetrics();
     const hintTop = headerHeight + 12;
     const boardTop = hintTop + (isTablet ? 150 : 110);
-    const boardSize = Math.floor(Math.max(8, Math.min(layoutSize.width, layoutSize.height - boardTop - (isTablet ? 220 : 190))) / 8) * 8;
+    const boardSize = Math.floor(Math.max(8, Math.min(layoutSize.width, layoutSize.height - boardTop - bottomBar.height - (isTablet ? 90 : 85))) / 8) * 8;
     const styles = GlobalStyle(theme, isTablet);
 
     // Board pieces open their assigned ID; with no params the random loader still works.

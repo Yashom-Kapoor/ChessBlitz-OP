@@ -5,6 +5,7 @@ import TabPage from '@/components/TabPage';
 import { useFocusEffect } from 'expo-router';
 import { useTheme } from '@/context/ThemeContext';
 import GlobalStyle from '@/context/GlobalStyle';
+import { layout } from '@/constants/Layout';
 import { getRankings } from '@/api/Rankings';
 import { useIsTablet } from '@/hooks/useIsTablet';
 
@@ -53,7 +54,7 @@ export default function ClassroomScreen() {
 
   const styles = GlobalStyle(theme, isTablet);
   return (
-    <TabPage tab="classroom" loading={loading} contentStyle={{ gap: isTablet ? 30 : 20 }}
+    <TabPage tab="classroom" loading={loading} contentStyle={{ gap: layout(isTablet).page.gap }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void fetchRankings(true); }}
         tintColor={theme.primaryText} colors={[theme.primaryText]} />}>
       {error && (

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HomeIcon from '@/components/home/HomeIcon';
 import { modeColors } from '@/constants/Colors';
+import { layout } from '@/constants/Layout';
 import { useTheme } from '@/context/ThemeContext';
 import { useIsTablet } from '@/hooks/useIsTablet';
 
@@ -16,22 +17,24 @@ export default function ScreenHeader({ title }: { title?: string }) {
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const isTablet = useIsTablet();
-    const side = isTablet ? 56 : 44;
+    const header = layout(isTablet).header;
+    const side = header.sideButton;
 
     return (
         <View style={[styles.bar, {
-            paddingTop: insets.top + 10,
-            paddingHorizontal: isTablet ? 36 : 20,
+            paddingTop: insets.top + header.paddingTop,
+            paddingBottom: header.paddingBottom,
+            paddingHorizontal: header.paddingHorizontal,
             backgroundColor: theme.panel,
             borderBottomColor: modeColors(theme).hairline,
         }]}>
             <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}
                 onPress={() => router.back()}
                 style={({ pressed }) => [styles.back, { width: side, height: side, opacity: pressed ? 0.6 : 1 }]}>
-                <HomeIcon name="arrowLeft" size={isTablet ? 34 : 26} color={theme.primaryText} />
+                <HomeIcon name="arrowLeft" size={header.backIconSize} color={theme.primaryText} />
             </Pressable>
             <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit
-                style={[styles.title, { color: theme.primaryText, fontSize: isTablet ? 30 : 20 }]}>
+                style={[styles.title, { color: theme.primaryText, fontSize: header.titleSize }]}>
                 {title}
             </Text>
             {/* Balances the back button so the title sits in the true centre. */}
@@ -44,7 +47,6 @@ const styles = StyleSheet.create({
     bar: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingBottom: 12,
         borderBottomWidth: StyleSheet.hairlineWidth,
         gap: 12,
     },
