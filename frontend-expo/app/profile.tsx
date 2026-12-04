@@ -3,7 +3,7 @@ import Avatar from '@/components/Avatar';
 import ClassroomMembership from '@/components/profile/ClassroomMembership';
 import LeaderboardName from '@/components/profile/LeaderboardName';
 import { chooseProfilePhoto } from '@/utils/profilePhoto';
-import backgroundImages, { BackgroundContext } from '@/context/Backgrounds';
+import ThemeBackground from '@/components/ThemeBackground';
 import GlobalStyle from '@/context/GlobalStyle';
 import { useTheme } from '@/context/ThemeContext';
 import { useUser } from '@/context/UserContext';
@@ -14,6 +14,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { supabase } from '@/api/SupabaseClient';
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { waitForPendingCompletion } from '@/utils/pendingCompletion';
+import { SHADOW } from '@/constants/Colors';
+import type { Theme } from '@/constants/Themes';
 
 const InfoBox = ({
   children,
@@ -23,7 +25,7 @@ const InfoBox = ({
 }: {
   children: React.ReactNode;
   style?: any;
-  theme: any;
+  theme: Theme;
   isTablet: boolean;
 }) => {
   return (
@@ -33,7 +35,7 @@ const InfoBox = ({
         {
           borderRadius: isTablet ? 30 : 20,
           padding: isTablet ? 25 : 20,
-          shadowColor: '#000',
+          shadowColor: SHADOW,
           shadowOffset: { width: 0, height: 2 },
           shadowOpacity: 0.05,
           shadowRadius: 2,
@@ -292,7 +294,7 @@ export default function ProfileScreen() {
 
   return (
     <GestureHandlerRootView style={styles.contentContainer}>
-      <BackgroundContext theme={theme}>
+      <ThemeBackground>
         <ScrollView 
           contentContainerStyle={styles.scrollContainer}
           refreshControl={
@@ -457,7 +459,7 @@ export default function ProfileScreen() {
 
           <View style={localStyles.bottomSpacing} />
         </ScrollView>
-      </BackgroundContext>
+      </ThemeBackground>
     </GestureHandlerRootView>
   );
 }

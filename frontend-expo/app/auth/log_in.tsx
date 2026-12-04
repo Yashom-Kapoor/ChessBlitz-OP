@@ -1,6 +1,6 @@
 import { AuthButton, AuthCard, AuthField, AuthTitle } from "@/components/AuthForm";
 import { Themes } from "@/constants/Themes";
-import backgroundImages from "@/context/Backgrounds";
+import { themeBackground } from '@/components/ThemeBackground';
 import GlobalStyle from "@/context/GlobalStyle";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -8,6 +8,9 @@ import { Alert, Image, ImageBackground, StyleSheet, Text, TouchableOpacity } fro
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { supabase } from "@/api/SupabaseClient";
 import { useIsTablet } from '@/hooks/useIsTablet';
+import { useConnectionPreflight } from '@/hooks/useConnectionPreflight';
+import ConnectionAlert from '@/components/ConnectionAlert';
+import { isNetworkError } from '@/utils/network';
 
 export default function LogInScreen() {
   const router = useRouter();
@@ -18,6 +21,28 @@ export default function LogInScreen() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const connection = useConnectionPreflight();
+
+  const signIn = async () => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+
+    if (error) {
+      if (isNetworkError(error)) connection.showNetworkProblem();
+      else Alert.alert('Error', error.message);
+      return;
+    }
+
+    if (!data.user) {
+      Alert.alert('Error', 'Failed to log in');
+      return;
+    }
+
+    router.push('/(tabs)/home');
+  };
+
   const handleLogIn = async () => {
     if (!email || !password) {
       Alert.alert('Error', 'Please enter both email and password');
@@ -26,47 +51,10 @@ export default function LogInScreen() {
 
     setLoading(true);
     try {
-      // Sign in with Supabase Auth
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-
-      if (error) {
-        Alert.alert('Error', error.message);
-        setLoading(false);
-        return;
-      }
-
-      if (!data.user) {
-        Alert.alert('Error', 'Failed to log in');
-        setLoading(false);
-        return;
-      }
-      const userId = data.user.id;
-
-      // fetch student profile from Users
-      const { data: student, error: studentError } = await supabase
-        .from("Users")
-        .select("*")
-        .eq("user_id", userId)
-        .single();
-
-      if (studentError) {
-        Alert.alert('Warning', 'Logged in but failed to fetch student profile');
-      } else {
-        // Optionally store locally (doesn't work on react native)
-        // localStorage.setItem("student", JSON.stringify(student));
-      }
-
-      Alert.alert('Success', 'Logged in successfully!');
-      router.push('/(tabs)/home');
+      // Checks the server first, so a player is never let into an app that can't load anything.
+      await connection.run(signIn);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        Alert.alert('Error', err.message);
-      } else {
-        Alert.alert('Error', 'Something went wrong.');
-      }
+      Alert.alert('Error', err instanceof Error ? err.message : 'Something went wrong.');
     } finally {
       setLoading(false);
     }
@@ -80,7 +68,7 @@ export default function LogInScreen() {
 
     return (
         <ImageBackground
-            source={backgroundImages[theme.name] || null}
+            source={themeBackground(theme.name)}
             style={styles.contentContainer}
         >
             <Image source={require('@/assets/images/backgrounds/icon-full.png')} style={localStyles.backgroundImg} />
@@ -98,6 +86,9 @@ export default function LogInScreen() {
                 </AuthCard>
 
             </SafeAreaProvider>
+
+            <ConnectionAlert visible={connection.problem !== null} kind={connection.problem ?? 'offline'}
+                retrying={connection.retrying} onRetry={connection.retry} onCancel={connection.cancel} />
 
         </ImageBackground>
     );

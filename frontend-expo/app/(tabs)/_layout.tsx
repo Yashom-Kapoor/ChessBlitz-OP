@@ -1,11 +1,8 @@
-import { useEffect, useCallback, useState } from 'react';
-import { Platform, View } from 'react-native';
-import { useFonts } from 'expo-font';
-import * as SplashScreen from 'expo-splash-screen';
+import { useCallback, useState } from 'react';
+import { View } from 'react-native';
 import IpadPagesBar from '@/components/IpadPagesBar';
-import NativePagesBar from '@/components/NativePagesBar';
 import TopBar from '@/components/TopBar';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useUser } from '@/context/UserContext';
 import { useShop } from '@/context/ShopContext';
 import { useIsTablet } from '@/hooks/useIsTablet';
@@ -25,9 +22,14 @@ export default function TabLayout() {
     useCallback(() => {
       let active = true;
       // A just-solved puzzle may still be saving: show spinners, not the old blitz and elo, until it's in.
+      // The save hands back the new Elo (UserContext applies it), so the spinners stop when it
+      // finishes and the profile and shop refresh in the background.
       if (isCompletionPending()) setStatsUpdating(true);
       void waitForPendingCompletion()
-        .then(() => Promise.all([loadUser(), loadShop()]))
+        .then(() => {
+          if (active) setStatsUpdating(false);
+          return Promise.all([loadUser(), loadShop()]);
+        })
         .catch(() => undefined)
         .finally(() => { if (active) setStatsUpdating(false); });
       loadPrices();
@@ -38,7 +40,7 @@ export default function TabLayout() {
   return (
     <View style={{ flex: 1 }}>
       <TopBar updating={statsUpdating} />
-      {isTablet ? <IpadPagesBar /> : <NativePagesBar />}
+      <IpadPagesBar compact={!isTablet} />
     </View>
   );
 }

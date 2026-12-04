@@ -2,7 +2,8 @@
 import React, { act } from 'react';
 import { create, ReactTestRenderer } from 'react-test-renderer';
 import { Pressable, Text, TouchableOpacity, View } from 'react-native';
-import PuzzlesScreen, { RATED_BOARD_COLOR, RATED_PUZZLES_SUBTITLE, RATED_PUZZLES_TITLE } from '@/app/(tabs)/puzzles';
+import PuzzlesScreen, { RATED_PUZZLES_SUBTITLE, RATED_PUZZLES_TITLE } from '@/app/(tabs)/puzzles';
+import { RATED_BOARD_COLOR } from '@/constants/Colors';
 import ThemePuzzleGrid from '@/components/puzzles/ThemePuzzleGrid';
 import ThemeRatingsList, { LOCKED_DESATURATION } from '@/components/puzzles/ThemeRatingsList';
 import { PuzzleBoardProvider, usePuzzleBoard } from '@/context/PuzzleBoardContext';
@@ -29,7 +30,7 @@ const mockLoadShop = jest.fn(async () => {});
 jest.mock('@/context/ShopContext', () => ({ useShop: () => ({ loadShop: mockLoadShop }) }));
 jest.mock('@/constants/urls', () => ({ getApiUrl: jest.fn() }));
 jest.mock('@/context/ThemeContext', () => ({ useTheme: () => ({ theme: require('@/constants/Themes').Themes.default }) }));
-jest.mock('@/context/Backgrounds', () => ({ BackgroundContext: ({ children }: any) => children }));
+jest.mock('@/components/ThemeBackground', () => ({ __esModule: true, default: ({ children }: any) => children, themeBackground: () => undefined }));
 jest.mock('@expo/vector-icons/FontAwesome6', () => () => null);
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 34, left: 0, right: 0 }) }));
 jest.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: require('react-native').View }));
@@ -174,4 +175,24 @@ test('an ordinary visit with nothing saving never shows rating spinners', async 
   await act(async () => { root = create(tab()); });
   expect(ratingRow('Fork, rating 1432')).toBeDefined();
   expect(root.root.findAllByProps({ testID: 'theme-rating-fork-updating' })).toHaveLength(0);
+});
+
+test('the save hands back new ratings, so the spinners stop without waiting for the reload', async () => {
+  const { announceCompletionSaved, trackCompletion } = require('@/utils/pendingCompletion');
+  let finishSave!: () => void;
+  trackCompletion(new Promise<void>(resolve => { finishSave = resolve; }));
+  let finishReload!: (ratings: object) => void;
+  (getMyRatings as jest.Mock).mockReturnValue(new Promise(resolve => { finishReload = resolve; }));
+  await act(async () => { root = create(tab()); });
+  expect(ratingRow('Fork, rating updating')).toBeDefined();
+  await act(async () => {
+    announceCompletionSaved({ userId: 'alice', rating: 1216, puzzlesCompleted: 4, themeRatings: { fork: 1450 } });
+    finishSave();
+  });
+  // Shown from the save while the background reload is still out.
+  expect(ratingRow('Fork, rating 1450')).toBeDefined();
+  expect(root.root.findAllByProps({ testID: 'theme-rating-fork-updating' })).toHaveLength(0);
+  expect(getMyRatings).toHaveBeenCalledTimes(1);
+  await act(async () => { finishReload({ fork: 1450, pin: 0, backrankmate: 1234 }); });
+  expect(ratingRow('Fork, rating 1450')).toBeDefined();
 });

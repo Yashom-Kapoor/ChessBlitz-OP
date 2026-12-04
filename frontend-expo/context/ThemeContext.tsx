@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Appearance, Platform } from 'react-native';
-import { Themes, ArtThemes } from '@/constants/Themes';
+import { Themes, ArtThemes, Theme, ThemeName } from '@/constants/Themes';
 
 export type ThemeContextType = {
-  theme: (typeof Themes)[keyof typeof Themes] | (typeof ArtThemes)[keyof typeof ArtThemes]; // Allow any theme object from Themes or ArtThemes
-  setTheme: (themeName: keyof typeof Themes | keyof typeof ArtThemes | string) => void;
+  theme: Theme;
+  /** Takes any string because theme names come back from the Shop's data; unknown names are ignored. */
+  setTheme: (themeName: string) => void;
 };
 
 /**
@@ -17,14 +18,16 @@ export type ThemeContextType = {
 const SUPPORTS_THEMED_INTERFACE_STYLE =
   Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 26;
 
+const isThemeName = (name: string): name is ThemeName =>
+  Object.prototype.hasOwnProperty.call(Themes, name) || Object.prototype.hasOwnProperty.call(ArtThemes, name);
+
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [themeName, setThemeName] = useState<keyof typeof Themes | keyof typeof ArtThemes>('default');
-  const theme =
-    Object.prototype.hasOwnProperty.call(Themes, themeName)
-      ? Themes[themeName as keyof typeof Themes]
-      : ArtThemes[themeName as keyof typeof ArtThemes]; // Get the theme object from Themes or ArtThemes
+  const [themeName, setThemeName] = useState<ThemeName>('default');
+  const theme: Theme = themeName in Themes
+    ? Themes[themeName as keyof typeof Themes]
+    : ArtThemes[themeName as keyof typeof ArtThemes];
 
   // iOS renders native materials - the liquid glass tab bar, the keyboard, menus - in the
   // *window's* interface style, which `userInterfaceStyle: "automatic"` ties to the device
@@ -45,12 +48,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     Appearance.setColorScheme(theme.dark ? 'dark' : 'light');
   }, [theme.dark]);
 
-  const setTheme = (themeName: keyof typeof Themes | keyof typeof ArtThemes | string) => {
-    if (
-      Object.prototype.hasOwnProperty.call(Themes, themeName) ||
-      Object.prototype.hasOwnProperty.call(ArtThemes, themeName)
-    ) {
-      setThemeName(themeName as keyof typeof Themes | keyof typeof ArtThemes);
+  const setTheme = (themeName: string) => {
+    if (isThemeName(themeName)) {
+      setThemeName(themeName);
     } else {
       console.warn(`Invalid theme name: ${themeName}`);
     }

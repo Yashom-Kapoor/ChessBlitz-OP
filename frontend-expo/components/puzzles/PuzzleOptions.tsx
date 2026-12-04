@@ -6,6 +6,7 @@ import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withSpring
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/context/ThemeContext';
 import GlobalStyle from '@/context/GlobalStyle';
+import { SCRIM } from '@/constants/Colors';
 import { OpponentSpeed, PuzzleSettings, usePuzzleSettings } from '@/context/PuzzleSettingsContext';
 
 type ToggleKey = 'autoFlip' | 'haptics' | 'showTimer';
@@ -154,7 +155,7 @@ export default function PuzzleOptions({ visible, onClose, isTablet }: {
 
 const styles = StyleSheet.create({
     overlay: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
-    backdrop: { backgroundColor: '#00000066' },
+    backdrop: { backgroundColor: SCRIM },
     sheet: { width: '100%', maxWidth: 560, borderWidth: 1, borderBottomWidth: 0, gap: 10 },
     handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginBottom: 4 },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },

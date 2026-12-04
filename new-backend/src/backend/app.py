@@ -2,11 +2,17 @@ from functools import wraps
 import os
 import random
 import string
+import threading
+import time
 import uuid
 
+import httpx
+import jwt as pyjwt
 from dotenv import load_dotenv
 from flask import Flask, jsonify, redirect, render_template, request, g
 from flask_cors import CORS
+from postgrest import SyncPostgrestClient
+from postgrest.constants import DEFAULT_POSTGREST_CLIENT_HEADERS
 from supabase import Client, create_client
 
 from backend.generate_hints import generate_move, load_examples, openrouter_client
@@ -20,7 +26,14 @@ load_dotenv()
 # Load Supabase
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+# Optional. With the project's JWT secret set, access tokens are checked here instead of by a
+# round trip to Supabase Auth on every request (Dashboard > Project Settings > JWT Keys).
+SUPABASE_JWT_SECRET = os.getenv("SUPABASE_JWT_SECRET")
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+# One connection pool for every per-user database client, so requests reuse open connections
+# instead of paying for a new TLS handshake each time. HTTP/1.1: the pool is shared across threads.
+SUPABASE_HTTP = httpx.Client(timeout=30, follow_redirects=True)
 
 app = Flask(__name__)
 CORS(app)
@@ -44,13 +57,70 @@ def get_bearer_token(request):
 
     return parts[1]
 
+class UserSupabase:
+    """Database access as one signed-in user (RLS applies), over the shared connection pool.
+
+    Only the database part of a Supabase client: building a whole client per request also built
+    auth, realtime and HTTP clients that were thrown away after one query."""
+
+    def __init__(self, jwt: str):
+        self.postgrest = SyncPostgrestClient(
+            f"{SUPABASE_URL}/rest/v1",
+            headers={**DEFAULT_POSTGREST_CLIENT_HEADERS, "apiKey": SUPABASE_KEY, "Authorization": f"Bearer {jwt}"},
+            http_client=SUPABASE_HTTP,
+        )
+
+    def table(self, table_name: str):
+        return self.postgrest.from_(table_name)
+
+    from_ = table
+
+    def rpc(self, fn: str, params=None, count=None, head: bool = False, get: bool = False):
+        return self.postgrest.rpc(fn, params or {}, count, head, get)
+
+
 def get_supabase_with_auth(jwt: str):
-    client = create_client(
-        supabase_url=SUPABASE_URL,
-        supabase_key=SUPABASE_KEY,
-    )
-    client.postgrest.auth(jwt)
-    return client
+    return UserSupabase(jwt)
+
+
+# A token Supabase Auth has accepted is trusted again for up to this long (never past its expiry),
+# so a burst of requests from one screen costs one Auth round trip, not one each.
+TOKEN_CACHE_SECONDS = 60
+_verified_tokens: dict = {}
+_verified_tokens_lock = threading.Lock()
+
+
+def verify_token(token: str) -> str:
+    """The user id for a valid access token. Raises if the token is invalid or expired."""
+    now = time.time()
+    cached = _verified_tokens.get(token)
+    if cached and cached[1] > now:
+        return cached[0]
+
+    try:
+        header = pyjwt.get_unverified_header(token)
+        claims = pyjwt.decode(token, options={"verify_signature": False})
+    except pyjwt.PyJWTError:
+        header, claims = {}, None  # Not a JWT: Supabase Auth gives the verdict.
+
+    if claims is not None and header.get("alg") == "HS256" and SUPABASE_JWT_SECRET:
+        user_id = pyjwt.decode(token, SUPABASE_JWT_SECRET, algorithms=["HS256"], audience="authenticated")["sub"]
+    elif claims is not None and header.get("kid") and header.get("alg") != "HS256":
+        # Asymmetric signing keys: checked locally against the project's cached public keys.
+        user_id = supabase.auth.get_claims(token)["claims"]["sub"]
+    else:
+        user_id = supabase.auth.get_user(token).user.id
+
+    if not user_id:
+        raise ValueError("Token has no user")
+    expiry = claims.get("exp") if claims else None
+    if isinstance(expiry, (int, float)):
+        with _verified_tokens_lock:
+            if len(_verified_tokens) > 1000:
+                for key in [k for k, (_, until) in _verified_tokens.items() if until <= now]:
+                    del _verified_tokens[key]
+            _verified_tokens[token] = (user_id, min(expiry, now + TOKEN_CACHE_SECONDS))
+    return user_id
 
 
 # Decorator: verify JWT, attach user_id to g, return 401 if invalid/missing
@@ -62,9 +132,7 @@ def require_auth(f):
             print("[auth] FAIL: no token in header")
             return jsonify({"error": "Missing authorization token"}), 401
         try:
-            user_response = supabase.auth.get_user(token)
-            g.user_id = user_response.user.id
-            print(f"[auth] OK: user_id={g.user_id}")
+            g.user_id = verify_token(token)
         except Exception as e:
             print(f"[auth] FAIL: token present but verification failed — {e}")
             return jsonify({"error": "Invalid or expired token"}), 401
@@ -94,8 +162,7 @@ def get_user_info(supabase):
     return res.data
 
 def update_user_info(supabase, token, update_info):
-    user = supabase.auth.get_user(token)
-    user_id = user.user.id 
+    user_id = g.user_id
     res = supabase.table("Users").update(update_info).eq("user_id", user_id).execute()
     return res.data
 
@@ -436,8 +503,7 @@ def update_currency(supabase, token, currency_gain):
     if data is None:
         return False
     curr = data["currency"]
-    user_response = supabase.auth.get_user(token)
-    user_id = user_response.user.id
+    user_id = g.user_id
     if curr + currency_gain >= 0:
         supabase.table('Shop').update({"currency": curr + currency_gain}).eq("student_id", user_id).execute()
         return True
@@ -450,8 +516,7 @@ def set_currency(supabase, token, value):
     if data is None:
         return None
     value = max(0, int(value))
-    user_response = supabase.auth.get_user(token)
-    user_id = user_response.user.id
+    user_id = g.user_id
     supabase.table('Shop').update({"currency": value}).eq("student_id", user_id).execute()
     return value
 
@@ -466,8 +531,7 @@ def set_all_items(supabase, token, unlocked: bool):
     items = [item for item in items if item in shop]
     if not items:
         return []
-    user_response = supabase.auth.get_user(token)
-    user_id = user_response.user.id
+    user_id = g.user_id
     supabase.table('Shop').update({item: unlocked for item in items}).eq("student_id", user_id).execute()
     return items
 
@@ -480,8 +544,7 @@ def ensure_shop_row(supabase, token):
     shop = get_shop_data(supabase)
     if shop is not None:
         return shop
-    user_response = supabase.auth.get_user(token)
-    user_id = user_response.user.id
+    user_id = g.user_id
     supabase.table('Shop').insert({"student_id": user_id, "currency": 0}).execute()
     return get_shop_data(supabase)
 
@@ -489,12 +552,18 @@ def unlock_item(supabase, token, item):
     data = get_shop_data(supabase)
     if data is None or data.get(item):
         return False
-    user_response = supabase.auth.get_user(token)
-    user_id = user_response.user.id
+    user_id = g.user_id
     supabase.table('Shop').update({item: True}).eq("student_id", user_id).execute()
     return True
 
 # ======================== FLASK ROUTES ========================
+
+# Reachability check for the app: no auth and no database, so it answers fast even when
+# Supabase is slow. The app tells "no internet" apart from "our server is down" with it.
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({"ok": True}), 200
+
 
 # -------- USER MANAGEMENT --------
 # Get user information
@@ -651,6 +720,11 @@ def completed_puzzle_route():
     student_id = data.get("studentid")
     completed = data.get("completed")
     time_elapsed = data.get("time_elapsed")
+
+    # Basic validation, before any database work
+    if not puzzle_id or not student_id or not isinstance(completed, bool):
+        return jsonify({"error": "Missing or invalid parameters"}), 400
+
     info = get_user_info(supabase)
     student_rating = info["rating"]
     puzzles_completed = info["puzzles_completed"]
@@ -658,10 +732,6 @@ def completed_puzzle_route():
     puzzle_rating = puzzle["Rating"]
     new_rating = round(update_elo(student_rating, puzzle_rating, int(completed)))
     rating_gain = new_rating - student_rating
-
-    # Basic validation
-    if not puzzle_id or not student_id or not isinstance(completed, bool):
-        return jsonify({"error": "Missing or invalid parameters"}), 400
 
     result = record_puzzle_completion(puzzle_id, student_id, completed, time_elapsed, rating_gain, supabase)
 
@@ -676,6 +746,9 @@ def completed_puzzle_route():
     return jsonify({
         "message": "Puzzle attempt recorded",
         "data": result,
+        # The player's numbers after this attempt, so the app can show them without reloading.
+        "rating": new_rating,
+        "puzzles_completed": puzzles_completed + 1,
         "theme_ratings": theme_updates
     }), 201
 

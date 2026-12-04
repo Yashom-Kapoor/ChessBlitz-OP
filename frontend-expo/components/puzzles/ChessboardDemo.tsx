@@ -1,4 +1,5 @@
 import React, { useState, useEffect, forwardRef, useImperativeHandle } from 'react';
+import { BOARD } from '@/constants/Colors';
 import { Dimensions } from 'react-native';
 import { fetchRandomPuzzle } from '@/api/RandomPuzzle';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
@@ -55,7 +56,7 @@ const ChessboardDemo = forwardRef<ChessboardDemoRef, ChessboardDemoProps>((props
     const defaultBoardSize = Math.floor(Dimensions.get('window').width / 8) * 8;
     const resolvedBoardSize = props.boardSize ?? defaultBoardSize;
     const pieceSize = resolvedBoardSize / 8;
-    const boardColors = props.colors ?? { black: '#739552', white: '#ebecd0' };
+    const boardColors = props.colors ?? BOARD;
 
     const [puzzle, setPuzzle] = useState<any | undefined>();
     const [error, setError] = useState<string | null>(null);

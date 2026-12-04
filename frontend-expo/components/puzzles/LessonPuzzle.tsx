@@ -1,7 +1,7 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { getPuzzleActionAvailability } from '@/components/puzzles/puzzleActions';
 import React, { useRef, useState, useEffect, useLayoutEffect } from 'react';
-import { useWindowDimensions, View, Text, StyleSheet, Pressable, Image, ImageBackground, Platform, TouchableOpacity } from 'react-native';
+import { useWindowDimensions, View, Text, StyleSheet, Pressable, Image, Platform, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import ChessboardDemo from '@/components/puzzles/ChessboardDemo';
 import { IconSymbol } from '@/components/ui/IconSymbol';
@@ -10,8 +10,7 @@ import { fetchHint } from '@/api/GetHint';
 import { detectMoveFromFEN, getTurnFromFEN } from '@/utils/Notation';
 import { Chess } from 'chess.js';
 import { useTheme } from '@/context/ThemeContext';
-import backgroundImages, { BackgroundContext } from '@/context/Backgrounds';
-import { BlurView } from 'expo-blur';
+import ThemeBackground from '@/components/ThemeBackground';
 import PuzzleBar from '@/components/puzzles/PuzzleBar';
 import GlobalStyle from '@/context/GlobalStyle';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -409,7 +408,7 @@ export default function LessonPuzzle({ length, page, pageBack, pageForward, page
     }, [puzzleCompleted]);
 
     return (
-        <BackgroundContext theme={theme} style={localStyles.container} onLayout={({ nativeEvent }: { nativeEvent: { layout: { width: number; height: number } } }) => setLayoutSize(nativeEvent.layout)}>
+        <ThemeBackground style={localStyles.container} onLayout={({ nativeEvent }: { nativeEvent: { layout: { width: number; height: number } } }) => setLayoutSize(nativeEvent.layout)}>
             <PuzzleDevHUD bestMove={moves[2 * moveNumber - 1]} />
 
             <Animated.Image
@@ -505,6 +504,6 @@ export default function LessonPuzzle({ length, page, pageBack, pageForward, page
                 </TouchableOpacity>
             </View>
 
-        </BackgroundContext>
+        </ThemeBackground>
     );
 }

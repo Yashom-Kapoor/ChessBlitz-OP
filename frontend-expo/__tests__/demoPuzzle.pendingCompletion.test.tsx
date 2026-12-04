@@ -43,8 +43,8 @@ afterEach(async () => {
 test('the reload started on return to the board waits for the whole save, including the user lookup', async () => {
   let finishLookup!: () => void;
   const supabase = jest.requireMock('@/api/SupabaseClient').supabase;
-  jest.spyOn(supabase.auth, 'getUser').mockImplementation(() => new Promise(resolve => {
-    finishLookup = () => resolve({ data: { user: { id: 'alice' } } });
+  jest.spyOn(supabase.auth, 'getSession').mockImplementation(() => new Promise(resolve => {
+    finishLookup = () => resolve({ data: { session: { access_token: 't', user: { id: 'alice' } } } });
   }));
   let finishPost!: () => void;
   jest.spyOn(jest.requireMock('@/api/PostCompleted'), 'postCompletedPuzzle')

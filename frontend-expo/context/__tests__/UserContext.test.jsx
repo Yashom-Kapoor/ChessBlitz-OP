@@ -9,7 +9,10 @@ import { supabase } from '@/api/SupabaseClient';
 jest.mock('@/api/User', () => ({ getCurrentUser: jest.fn() }));
 jest.mock('@/api/Avatars', () => ({ uploadAvatar: jest.fn() }));
 jest.mock('@/api/LeaderboardName', () => ({ updateLeaderboardName: jest.fn() }));
-jest.mock('@/api/SupabaseClient', () => ({ supabase: { auth: { onAuthStateChange: jest.fn() } } }));
+jest.mock('@/api/SupabaseClient', () => ({
+  supabase: { auth: { onAuthStateChange: jest.fn() } },
+  readStoredUserId: jest.fn(async () => null),
+}));
 
 let root, context, authChanged;
 const user = (id, avatar = `${id}-photo`) => ({
@@ -123,4 +126,85 @@ test('ignores stale profile loads and nickname saves for a previous account', as
   await act(async () => { finishSave('Alice New'); await saving; });
   expect(context.userData.userId).toBe('bob');
   expect(context.userData.leaderboardName).toBeNull();
+});
+
+test('a saved puzzle shows the new rating and count at once, and only for that player', async () => {
+  const { announceCompletionSaved } = require('@/utils/pendingCompletion');
+  await act(async () => {
+    announceCompletionSaved({ userId: 'alice', rating: 1216, puzzlesCompleted: 4, themeRatings: {} });
+  });
+  expect(context.userData.overallRating).toBe('1216');
+  expect(context.userData.totalPuzzlesSolved).toBe('4');
+  expect(getCurrentUser).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    announceCompletionSaved({ userId: 'bob', rating: 900, puzzlesCompleted: 9, themeRatings: {} });
+  });
+  expect(context.userData.overallRating).toBe('1216');
+});
+
+test('a profile load that started before the save cannot put the old rating back', async () => {
+  const { announceCompletionSaved } = require('@/utils/pendingCompletion');
+  let completeLoad;
+  getCurrentUser.mockReturnValue(new Promise(resolve => { completeLoad = resolve; }));
+  const loading = context.loadUser();
+  await act(async () => {
+    announceCompletionSaved({ userId: 'alice', rating: 1216, puzzlesCompleted: 4, themeRatings: {} });
+  });
+  await act(async () => { completeLoad(user('alice')); await loading; });
+  expect(context.userData.overallRating).toBe('1216');
+});
+
+describe('offline at launch', () => {
+  const { readStoredUserId } = jest.requireMock('@/api/SupabaseClient');
+  const launch = async () => {
+    await act(async () => {
+      authChanged('INITIAL_SESSION', null);
+      await Promise.resolve();
+      jest.runOnlyPendingTimers();
+    });
+  };
+
+  test('a session saved on the device keeps the player signed in, marked offline', async () => {
+    getCurrentUser.mockClear();
+    readStoredUserId.mockResolvedValueOnce('alice');
+    await launch();
+    expect(context.authUserId).toBe('alice');
+    expect(context.authOffline).toBe(true);
+    expect(context.authReady).toBe(true);
+    expect(getCurrentUser).not.toHaveBeenCalled();
+  });
+
+  test('with nothing saved the player is signed out', async () => {
+    readStoredUserId.mockResolvedValueOnce(null);
+    await launch();
+    expect(context.authUserId).toBeNull();
+    expect(context.authOffline).toBe(false);
+  });
+
+  test('when the saved session refreshes, offline ends and the profile loads', async () => {
+    readStoredUserId.mockResolvedValueOnce('alice');
+    await launch();
+    getCurrentUser.mockClear();
+    getCurrentUser.mockResolvedValue(user('alice'));
+    await act(async () => {
+      authChanged('TOKEN_REFRESHED', { user: { id: 'alice' } });
+      jest.runOnlyPendingTimers();
+    });
+    expect(context.authUserId).toBe('alice');
+    expect(context.authOffline).toBe(false);
+    expect(getCurrentUser).toHaveBeenCalledTimes(1);
+    expect(context.userData.name).toBe('alice');
+  });
+
+  test('a slow storage read cannot overrule a newer sign-in', async () => {
+    let finishRead;
+    readStoredUserId.mockReturnValueOnce(new Promise(resolve => { finishRead = resolve; }));
+    await act(async () => { authChanged('INITIAL_SESSION', null); });
+    getCurrentUser.mockResolvedValue(user('bob'));
+    await act(async () => { authChanged('SIGNED_IN', { user: { id: 'bob' } }); jest.runOnlyPendingTimers(); });
+    await act(async () => { finishRead('alice'); });
+    expect(context.authUserId).toBe('bob');
+    expect(context.authOffline).toBe(false);
+  });
 });

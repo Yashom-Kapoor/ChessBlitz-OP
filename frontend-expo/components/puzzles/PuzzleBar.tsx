@@ -7,6 +7,7 @@ import { GlassContainer, GlassView } from "expo-glass-effect";
 import { Platform, StyleSheet } from "react-native";
 import CustomPuzzleButton from "./CustomPuzzleButton";
 import { glassColorSchemeFor, useGlassAvailable } from "@/utils/Glass";
+import { modeColors } from "@/constants/Colors";
 
 // `hintLabel` lets the screen change the Hint button's text, e.g. to "No more" after the last tier.
 export default function PuzzleBar({ onHint, onUndo, onRedo, onReset, available, isTablet, raised = false, hintLabel = 'hint' }: { onHint: () => void; onUndo: () => void; onRedo: () => void; onReset: () => void; available: PuzzleActionAvailability; isTablet: boolean; raised?: boolean; hintLabel?: string }) {
@@ -47,7 +48,7 @@ export default function PuzzleBar({ onHint, onUndo, onRedo, onReset, available, 
                 <GlassView style={{
                     ...StyleSheet.absoluteFill,
                     borderRadius: 50,
-                    shadowColor: theme.dark ? '#00000080' : '#ffffff',
+                    shadowColor: modeColors(theme).glow,
                     shadowOffset: { width: 0, height: 10 },
                     shadowOpacity: 0.2,
                     shadowRadius: 30,

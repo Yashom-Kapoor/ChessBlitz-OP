@@ -12,7 +12,7 @@ jest.mock('@/context/UserContext', () => ({ useUser: () => ({
 }) }));
 jest.mock('@/context/ThemeContext', () => ({ useTheme: () => ({ theme: { primaryText: '#111111', primaryButton: '#eeeeee', buttonShadow: '#444444' } }) }));
 jest.mock('@/context/GlobalStyle', () => ({ __esModule: true, default: () => ({}) }));
-jest.mock('@/context/Backgrounds', () => ({ BackgroundContext: ({ children }: any) => children }));
+jest.mock('@/components/ThemeBackground', () => ({ __esModule: true, default: ({ children }: any) => children, themeBackground: () => undefined }));
 jest.mock('@/components/GlassBlurView', () => () => null);
 jest.mock('@/components/Avatar', () => () => null);
 jest.mock('@/components/profile/ClassroomMembership', () => () => null);

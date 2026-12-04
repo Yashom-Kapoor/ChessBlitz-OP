@@ -33,9 +33,9 @@ jest.mock('@/context/ThemeContext', () => {
 
 jest.mock('@/context/GlobalStyle', () => () => new Proxy({}, { get: () => ({}) }));
 
-jest.mock('@/context/Backgrounds', () => {
+jest.mock('@/components/ThemeBackground', () => {
     const { View } = require('react-native');
-    return { BackgroundContext: ({ children }: any) => require('react').createElement(View, null, children) };
+    return { __esModule: true, default: ({ children }: any) => require('react').createElement(View, null, children) };
 });
 
 jest.mock('@/components/GlassBlurView', () => () => null);
