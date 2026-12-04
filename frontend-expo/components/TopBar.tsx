@@ -17,7 +17,15 @@ export function formatElo(rating: unknown): string {
   return rating !== '' && rating != null && Number.isFinite(value) ? String(Math.round(value)) : '—';
 }
 
-/** Player's photo and name at left and live blitz/Elo at right across the main tabs. */
+/** The first word of a name: "Alex Parker" → "Alex". */
+export function firstName(name: string | null | undefined): string {
+  return (name ?? '').trim().split(/\s+/)[0] ?? '';
+}
+
+/**
+ * The header across the main tabs: the player's photo and first name at left and live blitz/Elo
+ * at right. There's no page title: the tab bar already shows which page this is.
+ */
 export default function TopBar({ updating = false }: {
   /** A just-solved puzzle is still saving: show spinners instead of blitz and elo that are about to change. */
   updating?: boolean;
@@ -29,7 +37,8 @@ export default function TopBar({ updating = false }: {
   const insets = useSafeAreaInsets();
   const isTablet = useIsTablet();
 
-  const displayName = userData.leaderboardName || userData.name;
+  // Their real first name where there is one; a nickname or "Guest" otherwise.
+  const displayName = firstName(userData.name) || firstName(userData.leaderboardName) || 'Guest';
   const fontSize = isTablet ? 28 : 16;
   const iconSize = isTablet ? 34 : 23;
   const textStyle = [styles.text, { color: theme.primaryText, fontSize }];
@@ -67,8 +76,6 @@ export default function TopBar({ updating = false }: {
             : <Text style={textStyle}>{formatElo(userData.overallRating)}</Text>}
         </View>
       </View>
-
-
     </View>
   );
 }

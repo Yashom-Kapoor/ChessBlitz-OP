@@ -9,16 +9,19 @@ import type { Theme } from '@/constants/Themes';
 import { useIsTablet } from '@/hooks/useIsTablet';
 
 /**
- * The app's button: one solid, fun color, a darker bottom edge that makes it a little 3D, and
- * Nunito Black text. Pressing sinks the face onto its edge. Modeled on the Puzzle Ratings rows.
+ * The app's button: one solid, fun color, a darker copy of its own shape shifted straight down
+ * underneath (the edge that makes it a little 3D), and Nunito Black text. Pressing sinks the face
+ * onto that edge. Round buttons get a curved edge because it's the same shape. Modeled on the Puzzle Ratings rows.
  * See DESIGN.md → Components → Buttons.
  */
 type Size = 'sm' | 'md' | 'lg';
 
 type Props = {
   title?: string;
-  /** Drawn before the title, e.g. an icon. */
+  /** An icon beside the title. */
   icon?: ReactNode;
+  /** Which side of the title the icon sits on. Defaults to start. */
+  iconPosition?: 'start' | 'end';
   /** Replaces the title entirely, for buttons whose face is not just a label. */
   children?: ReactNode;
   onPress?: () => void;
@@ -33,6 +36,12 @@ type Props = {
   /** Shows a spinner instead of the label and blocks presses. */
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Overrides the size's corner radius, e.g. half the width for a circle. */
+  radius?: number;
+  /** The face fills the button's box: for buttons whose `style` sets a width and height. */
+  fill?: boolean;
+  /** Overrides the size's edge depth, e.g. a deeper edge under the round lesson nodes. */
+  edge?: number;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   testID?: string;
@@ -68,8 +77,8 @@ function useThemeIfProvided(): Partial<Theme> {
 }
 
 export default function ChunkyButton({
-  title, icon, children, onPress, color, textColor, size = 'md', align = 'center',
-  disabled = false, loading = false, style, accessibilityLabel, accessibilityHint, testID,
+  title, icon, iconPosition = 'start', children, onPress, color, textColor, size = 'md', align = 'center',
+  disabled = false, loading = false, style, radius, fill = false, edge: edgeProp, accessibilityLabel, accessibilityHint, testID,
 }: Props) {
   const theme = useThemeIfProvided();
   const isTablet = useIsTablet();
@@ -77,6 +86,8 @@ export default function ChunkyButton({
   const face = color ?? theme.accent ?? Themes.default.accent;
   const label = textColor ?? (color ? WHITE : theme.onAccent ?? Themes.default.onAccent);
   const inactive = disabled || loading;
+  const edge = edgeProp ?? metrics.edge;
+  const corner = radius ?? metrics.radius;
   const [pressed, setPressed] = useState(false);
 
   return (
@@ -94,16 +105,19 @@ export default function ChunkyButton({
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
-      // The outer box never changes size: pressing moves the face down into the space its edge
-      // took, so nothing around the button moves and a caller's own margins are left alone.
-      style={[{ opacity: disabled ? 0.5 : 1, paddingTop: pressed ? metrics.edge : 0 }, style]}
+      // The outer box never changes size: pressing only translates the face down onto its edge,
+      // so nothing around the button moves and a caller's own margins are left alone.
+      style={[{ opacity: disabled ? 0.5 : 1 }, style]}
     >
+      <View style={{ paddingBottom: edge, flex: fill ? 1 : undefined }}>
+      {/* The edge: the face's exact shape, darker, moved straight down by `edge`. */}
+      <View pointerEvents="none" style={[styles.edge, { top: edge, borderRadius: corner, backgroundColor: darken(face, EDGE_DARKEN) }]} />
       <View style={[styles.base, {
         backgroundColor: face,
-        borderBottomColor: darken(face, EDGE_DARKEN),
-        borderBottomWidth: pressed ? 0 : metrics.edge,
-        borderRadius: metrics.radius,
-        minHeight: metrics.minHeight - (pressed ? metrics.edge : 0),
+        borderRadius: corner,
+        minHeight: fill ? undefined : metrics.minHeight - edge,
+        flex: fill ? 1 : undefined,
+        transform: [{ translateY: pressed ? edge : 0 }],
         paddingHorizontal: metrics.paddingH,
         paddingVertical: metrics.paddingV,
         justifyContent: align === 'left' ? 'flex-start' : 'center',
@@ -112,15 +126,17 @@ export default function ChunkyButton({
         <ActivityIndicator testID={testID && `${testID}-spinner`} color={label} style={styles.spinner} />
       ) : children ?? (
         <View style={[styles.content, { justifyContent: align === 'left' ? 'flex-start' : 'center' }]}>
-          {icon}
+          {iconPosition === 'start' && icon}
           {title !== undefined && (
             <Text style={[styles.title, { color: label, fontSize: metrics.font, lineHeight: metrics.line,
               textAlign: align, flexShrink: 1 }]}>
               {title}
             </Text>
           )}
+          {iconPosition === 'end' && icon}
         </View>
       )}
+      </View>
       </View>
     </TouchableOpacity>
   );
@@ -128,6 +144,7 @@ export default function ChunkyButton({
 
 const styles = StyleSheet.create({
   base: { flexDirection: 'row', alignItems: 'center' },
+  edge: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   content: { flexDirection: 'row', alignItems: 'center', gap: 10, flexGrow: 1 },
   title: { fontFamily: 'Nunito', fontWeight: '900' },
   spinner: { flexGrow: 1 },

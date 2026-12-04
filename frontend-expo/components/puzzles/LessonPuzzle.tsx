@@ -1,7 +1,8 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { getPuzzleActionAvailability } from '@/components/puzzles/puzzleActions';
 import React, { useRef, useState, useEffect, useLayoutEffect } from 'react';
-import { useWindowDimensions, View, Text, StyleSheet, Pressable, Image, Platform, TouchableOpacity } from 'react-native';
+import { useWindowDimensions, View, Text, StyleSheet, Pressable, Image, Platform } from 'react-native';
+import LessonPager from '@/components/lessons/LessonPager';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import ChessboardDemo from '@/components/puzzles/ChessboardDemo';
 import { IconSymbol } from '@/components/ui/IconSymbol';
@@ -101,7 +102,6 @@ export default function LessonPuzzle({ length, page, pageBack, pageForward, page
             alignItems: 'center',
             backgroundColor: theme.background,
             paddingTop: boardTop,
-            paddingBottom: 20,
         },
         boardWrapper: {
             position: 'relative',
@@ -479,30 +479,13 @@ export default function LessonPuzzle({ length, page, pageBack, pageForward, page
                 </Pressable>
             </Animated.View>
 
-            <PuzzleBar raised onHint={handleGetHint} onUndo={handleUndo} onRedo={handleRedo} onReset={handleReset} available={actionAvailability} isTablet={isTablet} />
+            <View style={{ flex: 1 }} />
+            <LessonPager onBack={pageBack} onForward={pageForward} canGoBack={page > 1}
+                canGoForward={Boolean(puzzleCompleted)} isLast={page >= (length - 1) / 2}
+                style={{ paddingHorizontal: isTablet ? 30 : 20, marginTop: isTablet ? 16 : 12, marginBottom: isTablet ? 16 : 12 }} />
 
-            <View style={{...styles.hStack, gap: isTablet ? 30 : 20, paddingHorizontal: isTablet ? 30 : 20, marginBottom: 0, marginTop: 0}}>
-            
-                <TouchableOpacity style={{flex: 1, opacity: page > 1 ? 1 : 0.4}} onPress={() => {
-                        pageBack();
-                    }}>
-                    <GlassBlurView theme={theme} isTablet={isTablet} color={theme.primaryButton} glass={'clear'} />
-                    <Text style={{...styles.h4, color: theme.primaryText, textAlign: 'center', padding: 15}}>
-                        Previous
-                    </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={{flex: 1, opacity: puzzleCompleted ? 1 : 0.4}} onPress={() => {
-                        if (puzzleCompleted) {
-                            pageForward();
-                        }
-                    }}>
-                    <GlassBlurView theme={theme} isTablet={isTablet} color={theme.secondaryButton} glass={'clear'} />
-                    <Text style={{...styles.h4, color: theme.secondaryText, textAlign: 'center', padding: 15}}>
-                        {page < (length - 1) / 2 ? 'Next' : 'Complete'}
-                    </Text>
-                </TouchableOpacity>
-            </View>
+            {/* The action bar is the screen's footer, so it comes last and sits on the bottom edge. */}
+            <PuzzleBar onHint={handleGetHint} onUndo={handleUndo} onRedo={handleRedo} onReset={handleReset} available={actionAvailability} isTablet={isTablet} />
 
         </ThemeBackground>
     );

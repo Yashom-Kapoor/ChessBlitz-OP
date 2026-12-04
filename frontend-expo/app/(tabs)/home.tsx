@@ -12,7 +12,7 @@ export default function HomeScreen() {
 
     // Home sizes its own cards from the screen width, so it skips the page's standard width.
     return (
-        <TabPage tab="home" heading={false} fullBleed>
+        <TabPage tab="home" fullBleed>
             <View style={[content, { gap: spacing }]}>
                 <GoalCard />
                 <ShortcutTiles />

@@ -4,7 +4,7 @@ jest.mock('@/api/GetHint', () => ({ fetchHint: jest.fn(async () => 'LLM hint') }
 import { Chess } from 'chess.js';
 import { fetchHint } from '@/api/GetHint';
 import { TIERED_HINT_PUZZLES, getHintTiers } from '@/api/GetHintTiers';
-import { hintButtonLabel, initialHintState, revealNext, revealedHints, withTiers } from '@/utils/hintTiers';
+import { initialHintState, isExhausted, revealNext, revealedHints, withTiers } from '@/utils/hintTiers';
 
 // Starting position (player to move) and full solution for the five hints-subteam puzzles,
 // copied from new-backend/facts/data/records (Ticket 1/4).
@@ -35,7 +35,7 @@ describe('placeholder hints for the five puzzles', () => {
             // New move: hints are back at tier 1.
             let state = initialHintState(moveIndex);
             expect(revealedHints(state)).toEqual([]);
-            expect(hintButtonLabel(state)).toBe('Hint');
+            expect(isExhausted(state)).toBe(false);
 
             const tiers = await getHintTiers(id, moveIndex);
             expect(tiers.length).toBeGreaterThan(0);
@@ -45,7 +45,7 @@ describe('placeholder hints for the five puzzles', () => {
                 state = revealNext(state);
                 expect(revealedHints(state)).toEqual(tiers.slice(0, tap));
             }
-            expect(hintButtonLabel(state)).toBe('No more');
+            expect(isExhausted(state)).toBe(true);
 
             // Exactly one tier gives the move away, and it names the right one.
             const moveTiers = tiers.filter((t) => /^Play /.test(t));

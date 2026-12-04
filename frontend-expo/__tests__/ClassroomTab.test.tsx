@@ -15,7 +15,6 @@ jest.mock('@/hooks/useIsTablet', () => ({ useIsTablet: () => false }));
 jest.mock('@/context/ThemeContext', () => ({ useTheme: () => ({ theme: require('@/constants/Themes').Themes.default }) }));
 jest.mock('@/components/ThemeBackground', () => ({ __esModule: true, default: ({ children }: any) => children, themeBackground: () => undefined }));
 jest.mock('@/components/rankings/Rank', () => () => null);
-jest.mock('@/components/PageHeading', () => () => null);
 jest.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: require('react-native').View }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 

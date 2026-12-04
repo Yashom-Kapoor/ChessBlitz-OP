@@ -17,13 +17,11 @@ import { useUnlockedThemes } from '@/hooks/useUnlockedThemes';
 import { useTheme } from '@/context/ThemeContext';
 import GlobalStyle from '@/context/GlobalStyle';
 import { useIsTablet } from '@/hooks/useIsTablet';
-import { RATED_BOARD_COLOR } from '@/constants/Colors';
+import { RATED_BOARD_COLOR, RATED_BOARD_PIECES } from '@/constants/Colors';
 import { isCompletionPending, onCompletionSaved, waitForPendingCompletion } from '@/utils/pendingCompletion';
 
 
-// Copy is a first pass; the wording is still being worked out.
-export const RATED_PUZZLES_TITLE = 'Rated Puzzles';
-export const RATED_PUZZLES_SUBTITLE = 'These count! Each one you solve changes your rating.';
+// Copy is a first pass; the wording is still being worked out. The title is in the header (`tabs.ts`).
 
 export default function PuzzlesScreen() {
   const router = useRouter();
@@ -88,19 +86,27 @@ export default function PuzzlesScreen() {
 
   const solved = board?.status === 'ready' ? board.completedIds.length : 0;
 
+  // A puzzle is marked solved while its screen is still open, so the board waits until this tab is
+  // back in view before popping the piece off.
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
+
   return (
-    <TabPage tab="puzzles" title={RATED_PUZZLES_TITLE} subtitle={RATED_PUZZLES_SUBTITLE}>
+    <TabPage tab="puzzles">
       <View>
         {board?.status === 'ready' ? (
           <>
-            <ThemePuzzleGrid color={RATED_BOARD_COLOR} title="Rated" puzzleIds={board.puzzleIds}
-              completedIds={board.completedIds}
+            <ThemePuzzleGrid colors={RATED_BOARD_PIECES} title="Rated" puzzleIds={board.puzzleIds}
+              completedIds={board.completedIds} animate={focused}
               onSelect={puzzleId => router.push({ pathname: '/puzzles/demo_puzzle',
                 params: { puzzle: puzzleId, boardSession: board.id } })} />
-            <Text accessibilityLiveRegion="polite" style={[localStyles.progress, {
+            <Text accessibilityLiveRegion="polite" accessibilityLabel={`${solved} of 9 solved`} style={[localStyles.progress, {
               color: theme.primaryText, fontSize: isTablet ? 24 : 20,
             }]}>
-              {solved} of 9 solved
+              {solved} / 9
             </Text>
             {solved === 9 && !board.claimed && (
               // Guests earn no blitz: a finished board just moves on to the next one.

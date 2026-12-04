@@ -1,78 +1,133 @@
-import React, { useId } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
-import { SUCCESS } from '@/constants/Colors';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { PUZZLE_BOARD } from '@/constants/PuzzleThemes';
 
 type Props = {
-  color: string;
+  /** The two piece colours, alternating like a checkerboard. */
+  colors: readonly [string, string];
   title: string;
   puzzleIds: readonly string[];
   completedIds: readonly string[];
   onSelect: (puzzleId: string) => void;
+  /** Whether a newly solved piece may pop now. Off while the tab is hidden, so the pop is seen on return. */
+  animate?: boolean;
 };
 
-export default function ThemePuzzleGrid({ color, title, puzzleIds, completedIds, onSelect }: Props) {
-  const clipId = `puzzle-${useId().replace(/:/g, '')}`;
-  // Blend the board colour into the frame colour.
-  const tint = (amount: number) => {
-    const channels = [1, 3, 5].map(offset => Math.round(
-      parseInt(color.slice(offset, offset + 2), 16) * amount
-      + parseInt(PUZZLE_BOARD.frame.slice(offset, offset + 2), 16) * (1 - amount)
-    ));
-    return `rgb(${channels.join(',')})`;
+
+/**
+ * Which of two neighbouring cells owns the tab on the edge between them (the other gets the
+ * socket). Keys are "lower-higher" cell indices; cells run left to right, top to bottom.
+ */
+const TAB_OWNER: Record<string, number> = {
+  '0-1': 0, '1-2': 1, '3-4': 3, '4-5': 5, '6-7': 7, '7-8': 7,
+  '0-3': 0, '1-4': 1, '2-5': 2, '3-6': 6, '4-7': 7, '5-8': 5,
+};
+
+const CELL = 100;
+const TAB = 20;
+
+/** One jigsaw piece's outline in the board's 300×300 space, traced clockwise. */
+function piecePath(index: number): string {
+  const col = index % 3;
+  const row = Math.floor(index / 3);
+  const [x0, y0, x1, y1] = [col * CELL, row * CELL, (col + 1) * CELL, (row + 1) * CELL];
+  const side = (fx: number, fy: number, tx: number, ty: number, neighbour: number | null) => {
+    if (neighbour === null) return `L${tx} ${ty}`;
+    const [ux, uy] = [(tx - fx) / CELL, (ty - fy) / CELL];
+    const [mx, my] = [(fx + tx) / 2, (fy + ty) / 2];
+    const key = `${Math.min(index, neighbour)}-${Math.max(index, neighbour)}`;
+    // Walking clockwise, sweep 1 bulges out (a tab) and sweep 0 cuts in (a socket).
+    const sweep = TAB_OWNER[key] === index ? 1 : 0;
+    return `L${mx - TAB * ux} ${my - TAB * uy}A${TAB} ${TAB} 0 0 ${sweep} ${mx + TAB * ux} ${my + TAB * uy}L${tx} ${ty}`;
   };
-  const accent = tint(0.75);
-  const soft = tint(0.35);
-  const white = PUZZLE_BOARD.piece;
+  return `M${x0} ${y0}`
+    + side(x0, y0, x1, y0, row > 0 ? index - 3 : null)
+    + side(x1, y0, x1, y1, col < 2 ? index + 1 : null)
+    + side(x1, y1, x0, y1, row < 2 ? index + 3 : null)
+    + side(x0, y1, x0, y0, col > 0 ? index - 1 : null)
+    + 'Z';
+}
+
+const PATHS = Array.from({ length: 9 }, (_, index) => piecePath(index));
+
+/**
+ * The Rated Puzzles board: nine jigsaw pieces in a two-tone checkerboard, one per puzzle. Solving a puzzle pops its
+ * piece off the board, so the recessed well behind it shows through.
+ */
+export default function ThemePuzzleGrid({ colors, title, puzzleIds, completedIds, onSelect, animate = true }: Props) {
+  const clipId = `puzzle-${useId().replace(/:/g, '')}`;
+
+  const solved = puzzleIds.map(id => completedIds.includes(id));
+  // 0 = on the board, 1 = popped off. Pieces already solved when the board appears start gone.
+  const progress = useRef(solved.map(done => new Animated.Value(done ? 1 : 0))).current;
+  const wasSolved = useRef(solved);
+  const reduceMotion = useRef(false);
+  const [pressedIndex, setPressedIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(value => { reduceMotion.current = value; }).catch(() => {});
+  }, []);
+
+  const solvedKey = solved.join(',');
+  useEffect(() => {
+    // Hidden: leave newly solved pieces on the board until the tab is back in view.
+    if (!animate) {
+      solved.forEach((done, index) => { if (!done) progress[index]?.setValue(0); });
+      wasSolved.current = wasSolved.current.map((was, index) => was && Boolean(solved[index]));
+      return;
+    }
+    solved.forEach((done, index) => {
+      const value = progress[index];
+      if (!value) return;
+      if (!done) value.setValue(0);
+      else if (!wasSolved.current[index]) {
+        if (reduceMotion.current) value.setValue(1);
+        else Animated.timing(value, { toValue: 1, duration: 260, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
+      }
+    });
+    wasSolved.current = solved;
+    // `solvedKey` captures `solved`; the rest are refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [solvedKey, animate]);
 
   return (
     <View style={styles.frame}>
       <View style={styles.board}>
-        <Svg pointerEvents="none" accessible={false} width="100%" height="100%" viewBox="0 0 300 300">
-          <Defs><ClipPath id={clipId}><Rect width="300" height="300" rx="18" /></ClipPath></Defs>
-          <G clipPath={`url(#${clipId})`}>
-            <Rect width="300" height="300" fill={white} />
-            <Rect x="200" width="100" height="100" fill={soft} />
-            <Rect y="100" width="100" height="100" fill={accent} />
-            <Rect x="100" y="100" width="100" height="100" fill={soft} />
-            <Rect x="200" y="100" width="100" height="100" fill={accent} />
-            <Rect y="200" width="100" height="100" fill={soft} />
-            <Rect x="100" y="200" width="100" height="100" fill={accent} />
-            <Circle cx="200" cy="50" r="20" fill={white} />
-            <Circle cx="50" cy="100" r="20" fill={white} />
-            <Circle cx="150" cy="100" r="20" fill={white} />
-            <Circle cx="250" cy="100" r="20" fill={soft} />
-            <Circle cx="100" cy="150" r="20" fill={accent} />
-            <Circle cx="200" cy="150" r="20" fill={accent} />
-            <Circle cx="50" cy="200" r="20" fill={soft} />
-            <Circle cx="150" cy="200" r="20" fill={accent} />
-            <Circle cx="250" cy="200" r="20" fill={accent} />
-            <Circle cx="100" cy="250" r="20" fill={accent} />
-            <Circle cx="200" cy="250" r="20" fill={accent} />
-            <G fill="none" stroke={PUZZLE_BOARD.frame} strokeWidth="1.5">
-              <Path d="M100 0V30a20 20 0 0 1 0 40V130a20 20 0 0 1 0 40V230a20 20 0 0 0 0 40V300" />
-              <Path d="M200 0V30a20 20 0 0 1 0 40V130a20 20 0 0 0 0 40V230a20 20 0 0 1 0 40V300" />
-              <Path d="M0 100H30a20 20 0 0 0 40 0H130a20 20 0 0 0 40 0H230a20 20 0 0 0 40 0H300" />
-              <Path d="M0 200H30a20 20 0 0 1 40 0H130a20 20 0 0 1 40 0H230a20 20 0 0 0 40 0H300" />
-            </G>
-          </G>
-        </Svg>
+        {PATHS.map((path, index) => {
+          const t = progress[index];
+          const col = index % 3;
+          const row = Math.floor(index / 3);
+          const fill = colors[(row + col) % 2];
+          return (
+            <Animated.View key={index} pointerEvents="none" style={[StyleSheet.absoluteFill, {
+              opacity: t.interpolate({ inputRange: [0, 0.35, 1], outputRange: [pressedIndex === index ? 0.6 : 1, 1, 0] }),
+              // Pop: a quick swell, then shrink to nothing about the piece's own centre.
+              transform: [{ scale: t.interpolate({ inputRange: [0, 0.35, 1], outputRange: [1, 1.08, 0] }) }],
+              transformOrigin: `${((col + 0.5) * 100) / 3}% ${((row + 0.5) * 100) / 3}%`,
+            }]}>
+              <Svg accessible={false} width="100%" height="100%" viewBox="0 0 300 300">
+                <Defs><ClipPath id={`${clipId}-${index}`}><Rect width="300" height="300" rx="18" /></ClipPath></Defs>
+                <G clipPath={`url(#${clipId}-${index})`}>
+                  {/* A hairline in the piece's own colour hides anti-aliasing seams between pieces. */}
+                  <Path d={path} fill={fill} stroke={fill} strokeWidth={0.8} />
+                </G>
+              </Svg>
+            </Animated.View>
+          );
+        })}
         <View style={StyleSheet.absoluteFill}>
           {puzzleIds.map((puzzleId, index) => {
-            const completed = completedIds.includes(puzzleId);
+            const completed = solved[index];
             return (
               <Pressable key={puzzleId} accessibilityRole="button"
                 accessibilityLabel={`${title} puzzle ${index + 1} of 9${completed ? ', completed' : ''}`}
                 accessibilityHint={completed ? undefined : 'Open this puzzle'}
                 accessibilityState={{ disabled: completed }} disabled={completed}
                 onPress={() => onSelect(puzzleId)}
-                style={({ pressed }) => [styles.piece, { left: `${(index % 3) * 100 / 3}%`,
-                  top: `${Math.floor(index / 3) * 100 / 3}%`, opacity: pressed ? 0.6 : 1 }]}>
-                <View style={[styles.badge, completed && styles.completedBadge]}>
-                  <Text style={styles.pieceLabel}>{completed ? '✓' : index + 1}</Text>
-                </View>
-              </Pressable>
+                onPressIn={() => setPressedIndex(index)}
+                onPressOut={() => setPressedIndex(null)}
+                style={[styles.piece, { left: `${(index % 3) * 100 / 3}%`, top: `${Math.floor(index / 3) * 100 / 3}%` }]} />
             );
           })}
         </View>
@@ -84,9 +139,6 @@ export default function ThemePuzzleGrid({ color, title, puzzleIds, completedIds,
 const styles = StyleSheet.create({
   frame: { width: '88%', maxWidth: 580, aspectRatio: 1, alignSelf: 'center', padding: 12,
     borderRadius: 24, backgroundColor: PUZZLE_BOARD.frame },
-  board: { flex: 1 },
-  piece: { position: 'absolute', width: '33.333333%', height: '33.333333%', alignItems: 'center', justifyContent: 'center' },
-  badge: { width: 36, height: 36, borderRadius: 18, backgroundColor: PUZZLE_BOARD.badge, alignItems: 'center', justifyContent: 'center' },
-  completedBadge: { backgroundColor: SUCCESS },
-  pieceLabel: { color: PUZZLE_BOARD.badgeText, fontFamily: 'Nunito', fontWeight: '900', fontSize: 22 },
+  board: { flex: 1, borderRadius: 18, overflow: 'hidden', backgroundColor: PUZZLE_BOARD.well },
+  piece: { position: 'absolute', width: '33.333333%', height: '33.333333%' },
 });

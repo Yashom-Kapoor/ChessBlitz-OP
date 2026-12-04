@@ -19,6 +19,8 @@ jest.mock('@/components/profile/ClassroomMembership', () => () => null);
 jest.mock('@/components/profile/LeaderboardName', () => () => null);
 jest.mock('@/utils/profilePhoto', () => ({ chooseProfilePhoto: jest.fn() }));
 jest.mock('expo-router', () => ({ useRouter: () => ({}), useGlobalSearchParams: () => ({}), useFocusEffect: jest.fn() }));
+// Rendered outside a navigator: stand in for the stack header's height.
+jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 64 }));
 let root: ReactTestRenderer;
 const button = () => root.root.findAllByType(TouchableOpacity).find(b => b.props.accessibilityLabel === 'Log out')!;
 beforeEach(async () => {

@@ -34,13 +34,19 @@ test('shows blitz and rounded elo', async () => {
   expect(texts()).toEqual(expect.arrayContaining([1250, '1488']));
 });
 
-test('prefers the leaderboard nickname and falls back to the name', async () => {
+test('shows only the first name, falling back to the nickname', async () => {
   await act(async () => { root = create(<TopBar />); });
-  expect(texts()).toContain('Alex Parker');
-  mockUser = { ...mockUser, leaderboardName: 'KnightRider' };
-  await act(async () => { root.update(<TopBar />); });
-  expect(texts()).toContain('KnightRider');
+  expect(texts()).toContain('Alex');
   expect(texts()).not.toContain('Alex Parker');
+  mockUser = { ...mockUser, name: '', leaderboardName: 'Knight Rider' };
+  await act(async () => { root.update(<TopBar />); });
+  expect(texts()).toContain('Knight');
+});
+
+test('shows no page title: just the name and the stats', async () => {
+  await act(async () => { root = create(<TopBar />); });
+  expect(root.root.findAllByProps({ testID: 'top-bar-title' })).toHaveLength(0);
+  expect(texts()).not.toContain('Home');
 });
 
 test('tapping the name and photo opens the profile tab', async () => {
@@ -72,7 +78,7 @@ test('follows the Shop theme: the bar is the theme panel and its text the theme 
   await act(async () => { root = create(<TopBar />); });
   const bar = root.root.findByProps({ testID: 'top-bar' });
   expect(bar.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ backgroundColor: Themes.mint.panel })]));
-  const name = root.root.findAllByType(Text).find(t => t.props.children === 'Alex Parker');
+  const name = root.root.findAllByType(Text).find(t => t.props.children === 'Alex');
   expect(name?.props.style).toEqual(expect.arrayContaining([expect.arrayContaining([expect.objectContaining({ color: Themes.mint.primaryText })])]));
 });
 

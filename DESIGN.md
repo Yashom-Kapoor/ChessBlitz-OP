@@ -103,22 +103,22 @@ The surface is **Operate** (app UI): scanability and native expectations come be
 |---|---|---|---|
 | Primary | `#2B2D3A` | `primaryButton` / `onAccent` | Dark buttons, and text on the accent |
 | Secondary | `#464A62` | `panel` | Top bar, tab bar, cards |
-| Accent | `#FAEE7C` | `accent` | The one highlight: selected tab, Home's big tiles, "you" on the leaderboard |
+| Accent | `#FAEE7C` | `accent` | The one highlight: Home's big tiles, "you" on the leaderboard |
 | Background | `#25262E` | `background` | Page |
 
 **Gray** comes in three shades (light, mid, dark) for neutral surfaces, disabled states, and secondary text.
 
 **The hue set** (red, orange, yellow, green, sky, blue, purple) is fixed. Each hue keeps one meaning across the app:
 
-- **Red**: wrong move, danger, required field (`modeColors().danger`, `RETRY_BUTTON`, `AUTH.required`)
-- **Green**: success or solved (`SUCCESS`); Puzzles tab
-- **Yellow**: accent; Classroom tab; gold medal
-- **Blue**: the Rated Puzzles board (`RATED_BOARD_COLOR`)
-- **Sky / teal**: Lessons and Shop tabs
-- **Purple**: Home tab
+- **Red**: wrong move, danger, required field (`modeColors().danger`, `RETRY_BUTTON`, `AUTH.required`); Puzzles tab
+- **Green**: success or solved (`SUCCESS`); Classroom tab
+- **Yellow**: accent; Lessons tab; gold medal
+- **Blue**: Home tab; Rated Puzzles actions (`RATED_BOARD_COLOR`: claim, retry, loading). The board's pieces themselves are an exception: a checkerboard of two close red tints (`RATED_BOARD_PIECES`), by request, and only in that board art. A solved piece pops off to show the recess behind it.
+- **Sky / teal**: no fixed meaning yet
+- **Purple**: Shop tab and the Shop's own controls (`SHOP_PURPLE`)
 - **Orange**: reserved; give it a meaning here before you use it
 
-Per-tab colors live in `frontend-expo/constants/tabs.ts`. Colors that don't change between themes (medals, scrims, board, auth screens) live in `frontend-expo/constants/Colors.ts`. **A new color goes in one of those files with a comment that says what it means. Never put a hex literal in a screen.**
+Per-tab colors live in `frontend-expo/constants/tabs.ts`. The tab bar shows the selected tab in its own color, with a lighter tint on dark themes and a deeper one on light themes. Colors that don't change between themes (medals, scrims, board, auth screens) live in `frontend-expo/constants/Colors.ts`. **A new color goes in one of those files with a comment that says what it means. Never put a hex literal in a screen.**
 
 ## Typography
 
@@ -141,6 +141,14 @@ Take text styles from `GlobalStyle(theme, isTablet)` (`frontend-expo/context/Glo
   - Don't add a feature unless it's needed. Leave it out for later.
   - Think minimal.
 
+### Header and footer
+
+Every screen has the same frame: a solid header at the top and a solid footer at the bottom, both in the theme's `panel` color. No floating glass bars.
+
+- **Header.** On the tabs it's `TopBar`: **avatar and first name on the left, stats on the right**. The name is only the first word of the user's name, falling back to their leaderboard name, then "Guest". On screens pushed over the tabs (puzzles, lessons, profile) it's `ScreenHeader`: a back arrow, then a centered title. Both use safe area top + 10 and a hairline border below.
+- **No page titles on the tabs**, in the header or the content. The selected tab in the bottom bar already says where you are. Pushed screens show a plain centered title in `ScreenHeader`.
+- **Footer.** It's `BottomBar` (`components/BottomBar.tsx`), shared by the main tab bar and the puzzle action bar (`PuzzleBar`) so the two can't drift apart. Each item is a filled icon over a 12pt Nunito Bold label (scaled up on tablet), with **14pt (phone) / 40·scale (tablet) of padding above the icons**. The selected tab uses the accent. Disabled items are at 35% opacity.
+
 ## Shapes
 
 Round edges everywhere.
@@ -154,16 +162,18 @@ Small inner details like progress bars and chips may go smaller, but they should
 
 ## Components
 
-- **Icons: [Boxicons](https://boxicons.com), filled style.** Filled reads better on dark backgrounds. Use one icon family only. Don't mix in SF Symbols, Material, FontAwesome, or Ionicons in new work.
+- **Icons: [Boxicons](https://boxicons.com), filled style.** Filled reads better on dark backgrounds. Use one icon family only. Don't mix in SF Symbols, Material, FontAwesome, or Ionicons in new work. The filled set in `components/home/HomeIcon.tsx` is the one to use and extend: tab icons plus `arrowLeft`, `arrowRight`, `check`, `play`, `lock`, `hint`, `undo`, `redo`, `reset`, `more`, `person`, and `mail`.
 - **Cards** use the `panel` color with radius 30 and phone/tablet padding.
+- **Only pressable things are chunky.** If it's chunky, a tap must do something. If a tap does nothing, it's flat (a card or a plain row). The Puzzle Ratings rows count as pressable: they'll open each theme, and for now they sink on tap and go nowhere (`openThemePage` in `ThemeRatingsList.tsx`).
 - **Buttons: use `ChunkyButton`** (`frontend-expo/components/ui/ChunkyButton.tsx`). It's modeled on the Puzzle Ratings rows, and every button in the app is built from it:
   - **One solid, fun color** for the face. Pick a meaningful hue: the accent for the main action on a screen, blue for Rated Puzzles, `DANGER_BUTTON` red for log out and unenroll, a theme's own color in the Shop. **No gradients.** The yellow-to-green auth gradient and the red retry gradient were removed on 2026-12-03.
-  - **A little 3D:** a darker bottom edge (`darken(face, EDGE_DARKEN)`, 6px on phone, 8px on tablet, 4/5 for `sm`). Pressing sinks the face onto the edge and fires a light haptic. The button's footprint never changes, so nothing around it moves.
+  - **A little 3D:** the edge is a darker copy of the face's own shape (`darken(face, EDGE_DARKEN)`) shifted straight down: 6px on phone, 8px on tablet, 4/5 for `sm`. It is not a bottom border, so corners don't slope and round buttons get a curved edge. `edge` sets a deeper one (the lesson nodes use 10/14). Pressing slides the face down onto the edge and fires a light haptic. The button's footprint never changes, so nothing around it moves.
   - **Nunito Black** label. Text is white on a colored face and `onAccent` on the accent. Pass `textColor` when the face is light, for example dark text on the auth yellow.
   - **Sizes:** `sm` (44pt, inline in forms), `md` (58pt, the default), `lg` (104pt, a row-sized button like the rating rows). Text alignment can vary: `align="left"` for row-style buttons with a trailing element.
+  - `icon` + `iconPosition` (`start`/`end`) for arrows: Previous has a left arrow at the start, Next a right arrow at the end. `fill` + `radius` make shaped buttons like the round lesson nodes on the map.
   - Disabled is 50% opacity. Loading swaps the label for a spinner in the label color.
-  - **Not a ChunkyButton:** segmented toggles (Shop's Board/Piece switcher), inline text links ("Continue without an account", "Use account name"), glass toolbar icons (`CustomPuzzleButton`), the chessboard promotion picker.
-- Reuse what's there before building something new: `TabPage`, `PageHeading`, `TopBar`, `GlassBlurView`, and `ThemeBackground` in `frontend-expo/components/`.
+  - **Not a ChunkyButton:** segmented toggles (`components/ui/SegmentedToggle`, the Shop's Board/Piece switcher: a panel track whose selected option is a solid face on a darker edge, Nunito Black labels), inline text links ("Continue without an account", "Use account name"), bottom bar items (`BottomBarItem`), the chessboard promotion picker.
+- Reuse what's there before building something new: `TabPage`, `TopBar`, `ScreenHeader`, `BottomBar`, `GlassBlurView`, and `ThemeBackground` in `frontend-expo/components/`.
 
 ## Do's and Don'ts
 
@@ -176,7 +186,7 @@ Small inner details like progress bars and chips may go smaller, but they should
 
 **Don't**
 - Hard-code hex values. They break the Shop themes.
-- Use gradients on buttons, or gradient text. Fills are solid. The only gradients allowed are the header fade and the theme backgrounds behind content.
+- Use gradients on buttons, or gradient text. Fills are solid. The only gradients allowed are the theme backgrounds behind content. Headers and footers are solid.
 - Mix icon families.
 - Add a feature to a tab it doesn't belong to.
 - Invent a new radius, weight, or hue meaning without updating this file.
@@ -185,14 +195,9 @@ Small inner details like progress bars and chips may go smaller, but they should
 
 The code that existed before these rules was written. These are the gaps. Fix them as you touch the files, and remove each line once it's fixed.
 
-- **Icons:** the app uses SF Symbols via `components/ui/IconSymbol.tsx` / `SymbolView` (tab bar, `PageHeading`, `demo_puzzle`). MaterialIcons, MaterialCommunityIcons, FontAwesome6, and Ionicons appear in `app/(tabs)/puzzles.tsx`, `app/(tabs)/shop.tsx`, `components/GuestLocked.tsx`, `components/ConnectionAlert.tsx`, `components/home/LeaderboardCard.tsx`, `components/puzzles/{ThemeRatingsList,WrongMovePrompt,PuzzleOptions}.tsx`. Target: Boxicons filled.
-- **Radii:** the values in use are 20 / 24 / 12 / 10 / 50 / 4 / 2 instead of 30 and pill. Affected: `app/(tabs)/puzzles.tsx`, `app/(tabs)/shop.tsx`, `app/lessons/[lesson].tsx`, `app/profile.tsx`, `components/CheckerPreview.tsx`, `components/home/GoalCard.tsx`, `components/profile/{ClassroomMembership,LeaderboardName}.tsx`, `components/puzzles/{ChessboardDemo,CustomPuzzleButton,PuzzleBar,PuzzleOptions,ThemePuzzleGrid}.tsx`. `GlobalStyle.flexButton` / `flexBigButton` also use 20 on phone.
-- **Buttons not on `ChunkyButton` yet:**
-  - The Edit Profile glass button in `app/profile.tsx`.
-  - The lesson play/lock button in `components/lessons/LessonBubble.tsx`.
-  - Lesson page arrows in `app/lessons/[lesson].tsx` and `components/puzzles/LessonPuzzle.tsx`.
-  - Shop's segmented switcher (radius 30, outlined) is a toggle, not a button, but it should still pick up the chunky look's colors and weight.
-- **Inline colors outside the constants:** `rgba(...)` in `app/(tabs)/shop.tsx` (lock overlay, price text shadow, lock icon), `components/chess/Chessboard.tsx` (move and check highlights). Move them into `constants/Colors.ts`.
-- **Shop tiles:** radius 16 (`TILE_RADIUS`) and 12 instead of 30. The price uses a hard 2×3 text shadow with blur 1.
-- **Inline type:** `fontSize` and `fontFamily` are set inline instead of through `GlobalStyle` in `app/(tabs)/puzzles.tsx`, `app/profile.tsx`, and `components/chess/Chessboard.tsx`.
+- **Icons:** the app uses SF Symbols via `components/ui/IconSymbol.tsx` / `SymbolView` (`demo_puzzle`). MaterialIcons, MaterialCommunityIcons, FontAwesome6, and Ionicons appear in `app/(tabs)/puzzles.tsx`, `components/GuestLocked.tsx`, `components/ConnectionAlert.tsx`, `components/home/LeaderboardCard.tsx`, `components/puzzles/{ThemeRatingsList,WrongMovePrompt,PuzzleOptions}.tsx`. Target: Boxicons filled.
+- **Radii:** the values in use are 20 / 24 / 12 / 10 / 50 / 4 / 2 instead of 30 and pill. Affected: `app/(tabs)/puzzles.tsx`, `app/lessons/[lesson].tsx`, `components/home/GoalCard.tsx`, `components/profile/{ClassroomMembership,LeaderboardName}.tsx`, `components/puzzles/{ChessboardDemo,PuzzleOptions,ThemePuzzleGrid}.tsx`. `GlobalStyle.flexButton` / `flexBigButton` also use 20 on phone.
+- **Glass left over:** the hint bubble in `components/puzzles/LessonPuzzle.tsx` still uses `GlassBlurView`.
+- **Inline colors outside the constants:** `rgba(...)` in `components/chess/Chessboard.tsx` (move and check highlights). Move them into `constants/Colors.ts`.
+- **Inline type:** `fontSize` and `fontFamily` are set inline instead of through `GlobalStyle` in `app/(tabs)/puzzles.tsx` and `components/chess/Chessboard.tsx`.
 - **Typography:** `GlobalStyle.h3` uses `NunitoSemiBoldItalic`, and `h1` is 800 instead of Black. Some styles leave out a weight entirely (`p`, `link`, `bullet`), so they render Regular instead of Bold.

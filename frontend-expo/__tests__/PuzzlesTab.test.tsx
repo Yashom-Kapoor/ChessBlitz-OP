@@ -2,8 +2,8 @@
 import React, { act } from 'react';
 import { create, ReactTestRenderer } from 'react-test-renderer';
 import { Pressable, Text, TouchableOpacity, View } from 'react-native';
-import PuzzlesScreen, { RATED_PUZZLES_SUBTITLE, RATED_PUZZLES_TITLE } from '@/app/(tabs)/puzzles';
-import { RATED_BOARD_COLOR } from '@/constants/Colors';
+import PuzzlesScreen from '@/app/(tabs)/puzzles';
+import { RATED_BOARD_PIECES } from '@/constants/Colors';
 import ThemePuzzleGrid from '@/components/puzzles/ThemePuzzleGrid';
 import ThemeRatingsList, { LOCKED_DESATURATION } from '@/components/puzzles/ThemeRatingsList';
 import { PuzzleBoardProvider, usePuzzleBoard } from '@/context/PuzzleBoardContext';
@@ -64,11 +64,13 @@ afterEach(async () => { await act(async () => { root?.unmount(); }); });
 
 test('the tab leads with the Rated Puzzles board drawn from every unlocked theme', async () => {
   await act(async () => { root = create(tab()); });
-  expect(texts()).toEqual(expect.arrayContaining([RATED_PUZZLES_TITLE, RATED_PUZZLES_SUBTITLE, 'Puzzle Ratings']));
+  expect(texts()).toEqual(expect.arrayContaining(['Puzzle Ratings']));
+  // There's no page title or intro line in the content.
+  expect(texts()).not.toContain('Rated Puzzles');
   expect(texts()).not.toContain('Practice Puzzle');
   expect(fetchRandomPuzzleSet).toHaveBeenCalledTimes(1);
   expect(fetchRandomPuzzleSet).toHaveBeenCalledWith(DEFAULT_UNLOCKED_THEMES, []);
-  expect(root.root.findByType(ThemePuzzleGrid).props).toMatchObject({ color: RATED_BOARD_COLOR, title: 'Rated' });
+  expect(root.root.findByType(ThemePuzzleGrid).props).toMatchObject({ colors: RATED_BOARD_PIECES, title: 'Rated' });
   expect(pieces()).toHaveLength(9);
   for (const [index, piece] of pieces().entries()) {
     await act(async () => { piece.props.onPress(); });
@@ -84,17 +86,17 @@ test('returning to the tab keeps the same board instead of drawing a new one', a
   expect(fetchRandomPuzzleSet).toHaveBeenCalledTimes(1);
 });
 
-test('solved pieces are checked and disabled, and claiming 1000 blitz appears only after all nine', async () => {
+test('solved pieces pop off and are disabled, and claiming 1000 blitz appears only after all nine', async () => {
   mockIsTablet = true;
   await act(async () => { root = create(tab()); });
   const first = board.board!;
   await act(async () => { board.complete(first.id, first.puzzleIds[0]); });
   expect(pieces()[0].props).toMatchObject({ disabled: true, accessibilityLabel: 'Rated puzzle 1 of 9, completed' });
-  expect(texts().filter(t => t === '✓')).toHaveLength(1);
-  expect(root.root.findAllByType(Text).some(t => Array.isArray(t.props.children) && t.props.children.join('') === '1 of 9 solved')).toBe(true);
+  expect(pieces().filter(piece => piece.props.disabled)).toHaveLength(1);
+  expect(root.root.findAllByType(Text).some(t => Array.isArray(t.props.children) && t.props.children.join('') === '1 / 9')).toBe(true);
   expect(button('Claim 1000 blitz')).toBeUndefined();
   await act(async () => { first.puzzleIds.slice(1).forEach(id => board.complete(first.id, id)); });
-  expect(texts().filter(t => t === '✓')).toHaveLength(9);
+  expect(pieces().every(piece => piece.props.disabled)).toBe(true);
   expect(button('New board')).toBeUndefined();
   const claim = button('Claim 1000 blitz')!;
   expect(root.root.findAllByType(Text).some(t => [].concat(t.props.children).join('') === 'Claim 1000')).toBe(true);
@@ -127,20 +129,19 @@ test('loading errors offer retry without showing selectable empty pieces', async
   expect(pieces()).toHaveLength(9);
 });
 
-test('rating rows are display only, keep zero ratings and do not invent missing scores', async () => {
+test('rating rows are pressable but go nowhere yet, keep zero ratings and do not invent missing scores', async () => {
   await act(async () => { root = create(tab()); });
   expect(ratingRow('Fork, rating 1432')).toBeDefined();
   expect(ratingRow('Pin, rating 0')).toBeDefined();
   expect(ratingRow('Back Rank, rating 1234')).toBeDefined();
   expect(ratingRow('Skewer, rating unavailable')).toBeDefined();
   expect(ratingRow('Coming Soon, locked')).toBeDefined();
-  // Only the board's pieces are tappable; no row opens a theme page.
-  expect(root.root.findAllByType(TouchableOpacity)).toHaveLength(0);
+  // Rows are buttons (they will open a theme page), but for now a press goes nowhere.
   for (const theme of PUZZLE_THEMES) {
     const row = root.root.findByProps({ testID: `theme-rating-${theme.key}` });
-    expect(row.props.onPress).toBeUndefined();
-    expect(row.props.accessibilityRole).toBeUndefined();
+    await act(async () => { row.props.onPress(); });
   }
+  expect(mockRouter.push).not.toHaveBeenCalled();
 });
 
 test('locked themes show a washed-out tint of their own color with a lock instead of a rating', async () => {
@@ -150,7 +151,7 @@ test('locked themes show a washed-out tint of their own color with a lock instea
   const fork = root.root.findByProps({ testID: 'theme-rating-fork' });
   const pin = root.root.findByProps({ testID: 'theme-rating-pin' });
   const skewer = root.root.findByProps({ testID: 'theme-rating-skewer' });
-  const color = (node: typeof fork) => Object.assign({}, ...[node.props.style].flat(2)).backgroundColor;
+  const color = (node: typeof fork) => node.props.color;
   expect(fork.props.accessibilityLabel).toBe('Fork, rating 1432');
   expect(pin.props.accessibilityLabel).toBe('Pin, locked');
   expect(color(fork)).toBe(PUZZLE_THEMES[0].color);

@@ -54,6 +54,10 @@ jest.mock('@/api/GetHint', () => ({ fetchHint: jest.fn(async () => 'LLM hint') }
 // The retry prompt uses Reanimated layout animations this mock does not implement.
 // The screen still mounts it; these tests assert the hint bubble and the board.
 jest.mock('@/components/puzzles/WrongMovePrompt', () => () => null);
+jest.mock('@/components/puzzles/SolvedPrompt', () => (props: any) => {
+    require('./puzzleScreen').solvedPrompt.props = props;
+    return null;
+});
 
 jest.mock('@/components/puzzles/PuzzleBar', () => (props: any) => {
     require('./puzzleScreen').puzzleBar.props = props;

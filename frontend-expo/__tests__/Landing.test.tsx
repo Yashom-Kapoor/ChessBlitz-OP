@@ -17,13 +17,15 @@ jest.mock('@/utils/network', () => ({ ...jest.requireActual('@/utils/network'), 
 jest.mock('@/components/ThemeBackground', () => ({ __esModule: true, default: ({ children }: any) => children, themeBackground: () => undefined }));
 jest.mock('@/hooks/useIsTablet', () => ({ useIsTablet: () => false }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaProvider: require('react-native').View }));
+jest.mock('@/assets/images/brand/chessblitz_logo.svg', () => () => null);
+jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 64 }));
 jest.mock('react-native-reanimated', () => ({ configureReanimatedLogger: jest.fn(), ReanimatedLogLevel: { warn: 1 } }));
 
 const { supabase } = jest.requireMock('@/api/SupabaseClient');
 let root: ReactTestRenderer;
 const redirects = () => root.root.findAllByType('redirect' as any).map(r => r.props.href);
 const guestButton = () => root.root.findAllByType(TouchableOpacity)
-  .find(b => b.findAllByType(Text).some(t => t.props.children === 'Continue without an account'))!;
+  .find(b => b.findAllByType(Text).some(t => t.props.children === 'Continue as guest'))!;
 
 beforeEach(() => {
   jest.clearAllMocks();

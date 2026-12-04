@@ -1,4 +1,3 @@
-import GlassBlurView from '@/components/GlassBlurView';
 import Avatar from '@/components/Avatar';
 import ClassroomMembership from '@/components/profile/ClassroomMembership';
 import GuestLocked from '@/components/GuestLocked';
@@ -9,13 +8,15 @@ import GlobalStyle from '@/context/GlobalStyle';
 import { useTheme } from '@/context/ThemeContext';
 import { useUser } from '@/context/UserContext';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, StyleSheet, Switch, RefreshControl, Platform, ActivityIndicator, Alert } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { supabase } from '@/api/SupabaseClient';
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { waitForPendingCompletion } from '@/utils/pendingCompletion';
-import { DANGER_BUTTON, SHADOW } from '@/constants/Colors';
+import { DANGER_BUTTON } from '@/constants/Colors';
+import HomeIcon from '@/components/home/HomeIcon';
 import ChunkyButton from '@/components/ui/ChunkyButton';
 import type { Theme } from '@/constants/Themes';
 
@@ -34,15 +35,8 @@ const InfoBox = ({
     <View
       style={[
         style,
-        {
-          borderRadius: isTablet ? 30 : 20,
-          padding: isTablet ? 25 : 20,
-          shadowColor: SHADOW,
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.05,
-          shadowRadius: 2,
-          backgroundColor: theme.primaryButton,
-        },
+        // A card: the theme panel, radius 30 (DESIGN.md → Cards).
+        { borderRadius: 30, padding: isTablet ? 30 : 20, backgroundColor: theme.panel },
       ]}
     >
       {children}
@@ -55,6 +49,7 @@ export default function ProfileScreen() {
   const isTablet = useIsTablet();
   const styles = GlobalStyle(theme, isTablet);
   const router = useRouter();
+  const headerHeight = useHeaderHeight();
   const { authUserId, userData, isGuest, loadUser, updateUserData, saveAvatar } = useUser();
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const photoBusy = useRef(false);
@@ -178,6 +173,8 @@ export default function ProfileScreen() {
   };
 
   const [isEditing, setIsEditing] = useState(false);
+  const iconSize = isTablet ? 30 : 24;
+  const statIconSize = isTablet ? 36 : 30;
 
   const [notifications, setNotifications] = useState({
   lessonReminders: true,
@@ -200,9 +197,6 @@ export default function ProfileScreen() {
       marginBottom: isTablet ? 30 : 15,
     },
     editButton: {
-      paddingHorizontal: isTablet ? 28 : 22,
-      paddingVertical: isTablet ? 14 : 10,
-      borderRadius: isTablet ? 30 : 20,
       marginTop: 10,
     },
     generalInfoBox: {
@@ -214,7 +208,6 @@ export default function ProfileScreen() {
       marginBottom: 16,
     },
     icon: {
-      fontSize: isTablet ? 26 : 20,
       marginRight: 12,
     },
     infoContent: {
@@ -243,9 +236,6 @@ export default function ProfileScreen() {
     statItem: {
       alignItems: 'center',
       flex: 1,
-    },
-    statIcon: {
-      fontSize: isTablet ? 30 : 24,
     },
     statDivider: {
       width: 1,
@@ -278,7 +268,6 @@ export default function ProfileScreen() {
     },
     notificationLabel: {
       color: theme.primaryText,
-      fontSize: isTablet ? 18 : 16,
     },
         // --- Enroll / Unenroll box ---
     enrollBox: {
@@ -298,7 +287,9 @@ export default function ProfileScreen() {
     <GestureHandlerRootView style={styles.contentContainer}>
       <ThemeBackground>
         <ScrollView 
-          contentContainerStyle={styles.scrollContainer}
+          // The solid header floats over the top, so the content starts just below it.
+          contentContainerStyle={[styles.scrollContainer, { marginTop: 0, paddingTop: headerHeight + (isTablet ? 30 : 20) }]}
+          scrollIndicatorInsets={{ top: headerHeight }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -325,20 +316,9 @@ export default function ProfileScreen() {
                 {uploadingPhoto ? 'Updating photo…' : 'Change photo'}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={localStyles.editButton}
-              onPress={() => setIsEditing(!isEditing)}
-            >
-              <GlassBlurView
-                theme={theme}
-                isTablet={isTablet}
-                color={theme.primaryButton}
-                glass="clear"
-              />
-              <Text style={[styles.b, { color: theme.primaryText }]}>
-                {isEditing ? 'Save' : 'Edit Profile'}
-              </Text>
-            </TouchableOpacity>
+            <ChunkyButton size="sm" color={theme.panel} textColor={theme.primaryText}
+              title={isEditing ? 'Save' : 'Edit Profile'} style={localStyles.editButton}
+              onPress={() => setIsEditing(!isEditing)} />
             </>)}
           </View>
 
@@ -361,7 +341,7 @@ export default function ProfileScreen() {
             </Text>
 
             <View style={localStyles.infoRow}>
-              <Text style={localStyles.icon}>👤</Text>
+              <View style={localStyles.icon}><HomeIcon name="person" size={iconSize} color={theme.primaryText} /></View>
               <View style={localStyles.infoContent}>
                 <Text style={[styles.h6, { color: `${theme.primaryText}60` }]}>Name</Text>
                 {isEditing ? (
@@ -377,7 +357,7 @@ export default function ProfileScreen() {
             </View>
 
             {!isGuest && <View style={localStyles.infoRow}>
-              <Text style={localStyles.icon}>📧</Text>
+              <View style={localStyles.icon}><HomeIcon name="mail" size={iconSize} color={theme.primaryText} /></View>
               <View style={localStyles.infoContent}>
                 <Text style={[styles.h6, { color: `${theme.primaryText}60` }]}>Email</Text>
                 {isEditing ? (
@@ -398,13 +378,13 @@ export default function ProfileScreen() {
             {/* With no Member Since row below, a guest's stats close the card. */}
             <View style={[localStyles.statsRow, isGuest && { marginBottom: 0 }]}>
               <View style={localStyles.statItem}>
-                <Text style={localStyles.statIcon}>🏆</Text>
+                <HomeIcon name="knight" size={statIconSize} color={theme.primaryText} />
                 <Text style={[styles.h2, localStyles.statValue]}>{userData.overallRating}</Text>
                 <Text style={[styles.h6, localStyles.statLabel]}>Overall Rating</Text>
               </View>
               <View style={localStyles.statDivider} />
               <View style={localStyles.statItem}>
-                <Text style={localStyles.statIcon}>🎯</Text>
+                <HomeIcon name="puzzles" size={statIconSize} color={theme.primaryText} />
                 <Text style={[styles.h2, localStyles.statValue]}>
                   {userData.totalPuzzlesSolved}
                 </Text>
@@ -435,25 +415,28 @@ export default function ProfileScreen() {
             </Text>
 
             <View style={localStyles.notificationRow}>
-              <Text style={localStyles.notificationLabel}>Lesson Reminders</Text>
+              <Text style={[styles.b, localStyles.notificationLabel]}>Lesson Reminders</Text>
               <Switch
                 value={notifications.lessonReminders}
+                trackColor={{ true: theme.accent }}
                 onValueChange={() => toggleNotification('lessonReminders')}
               />
             </View>
 
             <View style={localStyles.notificationRow}>
-              <Text style={localStyles.notificationLabel}>New Puzzles</Text>
+              <Text style={[styles.b, localStyles.notificationLabel]}>New Puzzles</Text>
               <Switch
                 value={notifications.newPuzzles}
+                trackColor={{ true: theme.accent }}
                 onValueChange={() => toggleNotification('newPuzzles')}
               />
             </View>
 
             <View style={localStyles.notificationRow}>
-              <Text style={localStyles.notificationLabel}>New Lessons</Text>
+              <Text style={[styles.b, localStyles.notificationLabel]}>New Lessons</Text>
               <Switch
                 value={notifications.newLessons}
+                trackColor={{ true: theme.accent }}
                 onValueChange={() => toggleNotification('newLessons')}
               />
             </View>

@@ -20,6 +20,8 @@ export const BOARD = { white: '#ebecd0', black: '#739552' } as const;
 
 /** The Rated Puzzles board and its buttons. Must be #RRGGBB (the grid tints it). */
 export const RATED_BOARD_COLOR = '#4C6EF5';
+/** The Rated Puzzles board's pieces: two close tints of the palette red, laid out as a checkerboard. */
+export const RATED_BOARD_PIECES = ['#F25555', '#F46B6B'] as const;
 /** A theme board whose puzzles are all solved. */
 export const SUCCESS = '#217A45';
 
@@ -37,6 +39,10 @@ export const AUTH = {
     alertCard: '#2E3040',
     backdrop: '#00000099',
 } as const;
+
+/** The Shop's purple (DESIGN.md → Colors), for its own controls such as the Board/Piece toggle.
+ *  Deep enough for white text in every theme. Must be #RRGGBB (its edge is derived). */
+export const SHOP_PURPLE = '#8A3FD1';
 
 /** Face of a destructive ChunkyButton (log out, unenroll). Same in every theme. */
 export const DANGER_BUTTON = '#E5484D';
@@ -56,6 +62,11 @@ export function modeColors(theme: Pick<Theme, 'dark'>) {
         dangerBorder: dark ? '#FF85854D' : '#B9384438',
         dangerWash: dark ? '#A52F4026' : '#FF777714',
         dangerMark: dark ? '#FF92921F' : '#B9384414',
+        /** Solved-puzzle text and icon, the green twin of the danger set. */
+        success: dark ? '#7EE2A0' : '#1E7A44',
+        successBorder: dark ? '#7EE2A04D' : '#1E7A4438',
+        successWash: dark ? '#2F8F5626' : '#3FBF7014',
+        successMark: dark ? '#7EE2A01F' : '#1E7A4414',
         /** Thin dividers, such as under the top bar. */
         hairline: dark ? '#FFFFFF14' : '#00000014',
         /** Softens a theme's background picture. */
