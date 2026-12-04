@@ -12,6 +12,7 @@ MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 REWARDS = MIGRATIONS / "20261202000100_puzzle_reward_inventory.sql"
 WHEEL = MIGRATIONS / "20261202000200_instant_board_wheel.sql"
 PRIVATE_ODDS = MIGRATIONS / "20261202000300_private_wheel_odds.sql"
+SMALLER_GAIN = MIGRATIONS / "20261203000100_smaller_rating_gain.sql"
 
 
 class RewardTests(unittest.TestCase):
@@ -58,6 +59,7 @@ class RewardTests(unittest.TestCase):
         self.sql(f"update puzzle_rewards.inventory set boosts=2 where player='{BOB}'")
         self.sql(WHEEL.read_text())
         self.sql(PRIVATE_ODDS.read_text())
+        self.sql(SMALLER_GAIN.read_text())
 
     def call(self, expr, user=ALICE, prefix=""):
         output = self.sql(
@@ -220,7 +222,7 @@ class RewardTests(unittest.TestCase):
         self.assertEqual(self.solve(next_board, 1)["board"]["boostsRemaining"], 1)
         self.sql(f"""update public."Users" set rating=1200 where user_id='{ALICE}'""")
         win = self.solve(next_board)
-        self.assertEqual((win["multiplier"], win["data"]["rating_gain"]), (2, 16))
+        self.assertEqual((win["multiplier"], win["data"]["rating_gain"]), (2, 8))
         self.assertEqual(self.solve(next_board)["data"], win["data"])
         self.assertEqual(self.board()["boostsRemaining"], 0)
         self.assertEqual(self.solve(next_board, 2)["multiplier"], 1)
