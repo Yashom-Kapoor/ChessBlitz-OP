@@ -1,4 +1,5 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useBottomBarMetrics } from '@/components/BottomBar';
 import { getPuzzleActionAvailability } from '@/components/puzzles/puzzleActions';
 import React, { useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, View, Text, StyleSheet, Pressable, Image } from 'react-native';
@@ -13,8 +14,8 @@ import {
     HintState,
     NO_HINTS_MESSAGE,
     NO_MORE_HINTS_MESSAGE,
-    hintButtonLabel,
     initialHintState,
+    isExhausted,
     revealNext,
     revealedHints,
     withTiers,
@@ -32,6 +33,7 @@ import { trackCompletion } from '@/utils/pendingCompletion';
 import { supabase } from '@/api/SupabaseClient';
 import PuzzleDevHUD from '@/components/puzzles/PuzzleDevHUD';
 import WrongMovePrompt from '@/components/puzzles/WrongMovePrompt';
+import SolvedPrompt from '@/components/puzzles/SolvedPrompt';
 import { opponentDelay, usePuzzleSettings } from '@/context/PuzzleSettingsContext';
 import * as Haptics from 'expo-haptics';
 import { useIsTablet } from '@/hooks/useIsTablet';
@@ -65,15 +67,20 @@ export default function DemoPuzzle() {
     const windowSize = useWindowDimensions();
     const [layoutSize, setLayoutSize] = useState({ width: windowSize.width, height: windowSize.height });
     const headerHeight = useHeaderHeight();
+    // Room under the board for the rating row and the action bar, measured from the bar itself.
+    const bottomBar = useBottomBarMetrics();
     const hintTop = headerHeight + 12;
     const boardTop = hintTop + (isTablet ? 150 : 110);
-    const boardSize = Math.floor(Math.max(8, Math.min(layoutSize.width, layoutSize.height - boardTop - (isTablet ? 220 : 190))) / 8) * 8;
+    const boardSize = Math.floor(Math.max(8, Math.min(layoutSize.width, layoutSize.height - boardTop - bottomBar.height - (isTablet ? 90 : 85))) / 8) * 8;
     const styles = GlobalStyle(theme, isTablet);
 
     // Board pieces open their assigned ID; with no params the random loader still works.
     const { puzzle: puzzleParam, boardSession } = useLocalSearchParams();
     const requestedPuzzleId = typeof puzzleParam === 'string' ? puzzleParam : undefined;
-    const completeBoardPuzzle = usePuzzleBoard()?.complete;
+    const puzzleBoard = usePuzzleBoard();
+    const completeBoardPuzzle = puzzleBoard?.complete;
+    const confirmBoardCompletion = puzzleBoard?.confirmCompletion;
+    const undoBoardCompletion = puzzleBoard?.undoCompletion;
     const router = useRouter();
 
     const chessboardRef = useRef<any>(null);
@@ -115,9 +122,11 @@ export default function DemoPuzzle() {
     const hintHeight = useSharedValue(55);
     const hintWidth = useSharedValue(200);
     const hintOpacity = useSharedValue(1);
-    const zIndex = useSharedValue(0);
     const openingMovePlayedRef = useRef(false);
     const completionSubmittedRef = useRef(false);
+    // Set once a board puzzle's piece is checked off, so Exit goes back to that board.
+    const solvedOnBoardRef = useRef(false);
+    const [showSolved, setShowSolved] = useState(false);
     // Hints belong to one player move. After a correct move, undo or redo, `moveNumber` changes and
     // the hints start again at tier 1 without needing an extra state update.
     const activeHints = hintState.moveIndex === moveNumber ? hintState : initialHintState(moveNumber);
@@ -141,19 +150,8 @@ export default function DemoPuzzle() {
         pointerEvents: 'none',
     }));
 
-    const bearHintStyle = useAnimatedStyle(() => ({
-        position: 'absolute',
-        left: isTablet ? '2%' : 0,
-        top: hintTop,
-        width: isTablet ? 140 : 100,
-        height: isTablet ? 140 : 100,
-        zIndex: zIndex.value,
-        shadowOpacity: 0.25,
-        shadowColor: 'black',
-        shadowRadius: 5,
-        shadowOffset: { width: 0, height: 0 },
-        marginTop: withTiming(zIndex.value / 2, { duration: 500 }),
-    }));
+    // The bear sits in one place: just above the board, its feet barely over the board's top edge.
+    const bearSize = isTablet ? 140 : 100;
 
     const localStyles = StyleSheet.create({
         container: {
@@ -162,13 +160,26 @@ export default function DemoPuzzle() {
             alignItems: 'center',
             backgroundColor: theme.background,
             paddingTop: boardTop,
-            paddingBottom: 20,
         },
         boardWrapper: {
             position: 'relative',
         },
+        bear: {
+            position: 'absolute',
+            left: isTablet ? '2%' : 0,
+            top: boardTop - bearSize + 6,
+            width: bearSize,
+            height: bearSize,
+            // Over the board's edge, under the speech bubble.
+            zIndex: 1,
+            shadowOpacity: 0.25,
+            shadowColor: 'black',
+            shadowRadius: 5,
+            shadowOffset: { width: 0, height: 0 },
+        },
         hintContainer: {
             position: 'absolute',
+            zIndex: 2,
             flex: 1,
             left: isTablet ? '17%' : '20%',
             top: hintTop + (isTablet ? 35 : 25),
@@ -220,8 +231,7 @@ export default function DemoPuzzle() {
         hintHeight.value = expanded ? (isTablet ? 520 : 420) : (isTablet ? 55 : 45);
         hintWidth.value = (expanded || !isHintExpandable) ? (isTablet ? 500 : 300) : (isTablet ? 100 : 70);
         hintOpacity.value = (expanded || !isHintExpandable) ? 1 : 0;
-        zIndex.value = expanded ? 100 : 0;
-    }, [expanded, isHintExpandable, hintHeight, hintOpacity, hintWidth, zIndex, isTablet]);
+    }, [expanded, isHintExpandable, hintHeight, hintOpacity, hintWidth, isTablet]);
 
     useEffect(() => {
         if (!puzzleReady || puzzleCompleted) {
@@ -242,6 +252,7 @@ export default function DemoPuzzle() {
 
         completionSubmittedRef.current = true;
 
+        const boardId = typeof boardSession === 'string' && requestedPuzzleId === currentPuzzle.puzzleid ? boardSession : undefined;
         const submitCompletion = async () => {
             try {
                 // The stored session is enough here; getUser() would add a network round trip.
@@ -254,8 +265,9 @@ export default function DemoPuzzle() {
                     return;
                 }
 
-                await postCompletedPuzzle({
+                const saved = await postCompletedPuzzle({
                     studentid: userId,
+                    boardId,
                     puzzleid: String(currentPuzzle.puzzleid),
                     timeElapsed: elapsedTime,
                     hintsUsed,
@@ -265,7 +277,9 @@ export default function DemoPuzzle() {
                     puzzleRating: currentPuzzle.rating,
                     themes: currentPuzzle.themes,
                 });
+                if (saved?.board) confirmBoardCompletion?.(saved.board);
             } catch (submitError) {
+                if (boardId) undoBoardCompletion?.(boardId, currentPuzzle.puzzleid);
                 console.error('Failed to submit puzzle completion:', submitError);
             }
         };
@@ -273,12 +287,29 @@ export default function DemoPuzzle() {
         // Track the whole save (user lookup included) before leaving, so the Puzzles tab's reload waits for it.
         trackCompletion(submitCompletion());
         // Board checkmarks don't depend on the separate rating/statistics request finishing.
+        // The player stays here to see the solved prompt; Exit takes them back.
         if (typeof boardSession === 'string' && requestedPuzzleId === currentPuzzle.puzzleid &&
             completeBoardPuzzle?.(boardSession, currentPuzzle.puzzleid)) {
-            router.dismissTo('/(tabs)/puzzles');
+            solvedOnBoardRef.current = true;
         }
     }, [currentPuzzle, elapsedTime, hintsUsed, puzzleCompleted, redosUsed, undosUsed,
-        completeBoardPuzzle, requestedPuzzleId, boardSession, router]);
+        completeBoardPuzzle, confirmBoardCompletion, undoBoardCompletion, requestedPuzzleId, boardSession]);
+
+    // Let the last move and the congratulations land before the prompt comes up.
+    useEffect(() => {
+        if (!puzzleCompleted) {
+            setShowSolved(false);
+            return;
+        }
+        const timer = setTimeout(() => setShowSolved(true), 700);
+        return () => clearTimeout(timer);
+    }, [puzzleCompleted]);
+
+    const exitSolved = () => {
+        if (solvedOnBoardRef.current) router.dismissTo('/(tabs)/puzzles');
+        else router.back();
+    };
+
 
     const initializePuzzle = (puzzle: PuzzleData) => {
         const nextMoves = splitMoves(puzzle.moves);
@@ -392,7 +423,7 @@ export default function DemoPuzzle() {
         setTurn(getTurnFromFEN(currentPuzzle.fen));
 
         openingMovePlayedRef.current = false;
-        completionSubmittedRef.current = false;
+        // A solve already counted stays counted: replaying never posts the rating or checks the piece twice.
 
         if (moves.length > 0) {
             const openingMove = toMoveNotation(moves[0]);
@@ -565,10 +596,7 @@ export default function DemoPuzzle() {
         <ThemeBackground style={localStyles.container} onLayout={({ nativeEvent }: { nativeEvent: { layout: { width: number; height: number } } }) => setLayoutSize(nativeEvent.layout)}>
             <PuzzleDevHUD puzzleId={currentPuzzle?.puzzleid} bestMove={bestMoveLabel} />
 
-            <Animated.Image
-                source={require('@/assets/images/hints/bear.png')}
-                style={{ ...bearHintStyle }}
-            />
+            <Image source={require('@/assets/images/hints/bear.png')} style={localStyles.bear} />
 
             <View style={localStyles.boardWrapper}>
                 <ChessboardDemo
@@ -583,6 +611,7 @@ export default function DemoPuzzle() {
                     gestureEnabled={gestureEnabled}
                 />
                 <WrongMovePrompt visible={Boolean(retryFen)} onTryAgain={handleUndo} isTablet={isTablet} />
+                <SolvedPrompt visible={showSolved} onRestart={resetToStart} onExit={exitSolved} isTablet={isTablet} />
             </View>
 
             <Animated.View style={localStyles.hintContainer}>
@@ -636,7 +665,11 @@ export default function DemoPuzzle() {
                 </View>}
             </View>
 
-            <PuzzleBar raised hintLabel={hintButtonLabel(activeHints)} onHint={handleGetHint} onUndo={handleUndo} onRedo={handleRedo} onReset={resetToStart} available={actionAvailability} isTablet={isTablet} />
+            {/* The action bar is the screen's footer, so a spacer pushes it onto the bottom edge. */}
+            <View style={{ flex: 1 }} />
+            {/* Out of hints for this move: the hint button grays out until the next move. */}
+            <PuzzleBar onHint={handleGetHint} onUndo={handleUndo} onRedo={handleRedo} onReset={resetToStart}
+                available={{ ...actionAvailability, hint: actionAvailability.hint && !isExhausted(activeHints) }} isTablet={isTablet} />
         </ThemeBackground>
     );
 }

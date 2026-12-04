@@ -16,6 +16,7 @@ export function useGlassAvailable(): boolean {
     const [reduceTransparency, setReduceTransparency] = useState(false);
 
     useEffect(() => {
+        if (typeof AccessibilityInfo.isReduceTransparencyEnabled !== 'function') return;
         let active = true;
 
         AccessibilityInfo.isReduceTransparencyEnabled()

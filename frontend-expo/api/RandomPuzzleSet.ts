@@ -1,11 +1,12 @@
 import { getApiUrl } from '@/constants/urls';
 import { supabase } from '@/api/SupabaseClient';
+import { firstUnlockedTheme } from '@/constants/PuzzleThemes';
 
 /**
- * Nine distinct puzzle IDs for the Rated Puzzles board, drawn across `themes` (the player's
+ * Nine distinct puzzles for the Rated Puzzles board, drawn across `themes` (the player's
  * unlocked themes). `excludedIds` is the previous board, so a new board never repeats it.
  */
-export async function fetchRandomPuzzleSet(themes: readonly string[], excludedIds: readonly string[] = []): Promise<string[]> {
+export async function fetchRandomPuzzleSet(themes: readonly string[], excludedIds: readonly string[] = []): Promise<{ id: string; theme: string }[]> {
   if (themes.length === 0) throw new Error('No puzzle themes are unlocked yet.');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error('Please sign in to load puzzles.');
@@ -21,14 +22,19 @@ export async function fetchRandomPuzzleSet(themes: readonly string[], excludedId
     });
     const puzzles = await response.json().catch(() => null);
     if (!response.ok) throw new Error(puzzles?.error || 'Could not load the puzzles. Please try again.');
-    if (!Array.isArray(puzzles) || puzzles.length !== 9 || puzzles.some(puzzle =>
-      typeof puzzle?.puzzleid !== 'string' || !puzzle.puzzleid || typeof puzzle.fen !== 'string' ||
-      typeof puzzle.moves !== 'string' || typeof puzzle.themes !== 'string' ||
-      !puzzle.themes.split(/\s+/).some((tag: string) => themes.includes(tag)) || excludedIds.includes(puzzle.puzzleid)
-    ) || new Set(puzzles.map(puzzle => puzzle.puzzleid)).size !== 9) {
-      throw new Error('The puzzle set was incomplete. Please try again.');
-    }
-    return puzzles.map(puzzle => puzzle.puzzleid);
+    const incomplete = 'The puzzle set was incomplete. Please try again.';
+    if (!Array.isArray(puzzles) || puzzles.length !== 9) throw new Error(incomplete);
+    const seen = new Set(excludedIds);
+    return puzzles.map(puzzle => {
+      const id = puzzle?.puzzleid;
+      const theme = firstUnlockedTheme(puzzle?.themes, themes);
+      if (typeof id !== 'string' || !id || seen.has(id) || !theme ||
+        typeof puzzle.fen !== 'string' || typeof puzzle.moves !== 'string') {
+        throw new Error(incomplete);
+      }
+      seen.add(id);
+      return { id, theme };
+    });
   } catch (error) {
     if (controller.signal.aborted) throw new Error('Loading the puzzles timed out. Please try again.');
     throw error;

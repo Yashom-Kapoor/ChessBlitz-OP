@@ -17,7 +17,9 @@ beforeEach(() => {
 });
 afterEach(() => { globalThis.fetch = originalFetch; });
 test('sends every unlocked theme in one authenticated request and escapes reset exclusions', async () => {
-  await expect(fetchRandomPuzzleSet(themes, ['old&id'])).resolves.toEqual(puzzles.map(p => p.puzzleid));
+  await expect(fetchRandomPuzzleSet(themes, ['old&id'])).resolves.toEqual(
+    puzzles.map((p, i) => ({ id: p.puzzleid, theme: i % 2 ? 'pin' : 'fork' })),
+  );
   expect(mockFetch).toHaveBeenCalledTimes(1);
   expect(mockFetch).toHaveBeenCalledWith('http://192.168.1.50:5050/puzzles/random-set/?theme=fork&theme=pin&exclude=old%26id',
     expect.objectContaining({ headers: { Authorization: 'Bearer token' } }));

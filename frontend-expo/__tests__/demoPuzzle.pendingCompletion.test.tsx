@@ -3,13 +3,13 @@ import React, { act } from 'react';
 import { create, ReactTestRenderer } from 'react-test-renderer';
 import DemoPuzzle from '@/app/puzzles/demo_puzzle';
 import { PuzzleBoardProvider, usePuzzleBoard } from '@/context/PuzzleBoardContext';
-import { fetchRandomPuzzleSet } from '@/api/RandomPuzzleSet';
+import { openRatedBoard } from '@/api/BoardReward';
 import { waitForPendingCompletion } from '@/utils/pendingCompletion';
-import { PUZZLES, fakeBoard, toSupabasePuzzle } from '@/test-utils/puzzleScreen';
+import { PUZZLES, fakeBoard, solvedPrompt, toSupabasePuzzle } from '@/test-utils/puzzleScreen';
 
 // Returning to the board refetches ratings straight away. That refetch has to wait for the save,
 // even while the save is still looking up the signed-in user.
-jest.mock('@/api/RandomPuzzleSet', () => ({ fetchRandomPuzzleSet: jest.fn() }));
+jest.mock('@/api/BoardReward', () => ({ openRatedBoard: jest.fn() }));
 let root: ReactTestRenderer;
 let context: NonNullable<ReturnType<typeof usePuzzleBoard>>;
 let params: Record<string, string>;
@@ -28,7 +28,8 @@ beforeEach(async () => {
   params = {};
   jest.spyOn(jest.requireMock('expo-router'), 'useLocalSearchParams').mockImplementation(() => params);
   fakeBoard.puzzle = toSupabasePuzzle(PUZZLES[0]);
-  (fetchRandomPuzzleSet as jest.Mock).mockResolvedValue([fakeBoard.puzzle.puzzleid, ...Array.from({ length: 8 }, (_, i) => `other-${i}`)]);
+  const ids = [fakeBoard.puzzle.puzzleid, ...Array.from({ length: 8 }, (_, i) => `other-${i}`)];
+  (openRatedBoard as jest.Mock).mockResolvedValue({ id: 'board-1', puzzleIds: ids, completedIds: [], pieceThemes: ids.map(() => 'fork'), themes: ['fork'], useDraw: true });
   await act(async () => { root = create(tree()); });
   await act(async () => { context.ensure(); });
   params = { puzzle: fakeBoard.puzzle.puzzleid, boardSession: context.board!.id };
@@ -49,7 +50,7 @@ test('the reload started on return to the board waits for the whole save, includ
   let finishPost!: () => void;
   jest.spyOn(jest.requireMock('@/api/PostCompleted'), 'postCompletedPuzzle')
     .mockImplementation(() => new Promise<void>(resolve => { finishPost = resolve; }));
-  // The Puzzles tab regains focus as soon as dismissTo runs and starts its reload then.
+  // The Puzzles tab regains focus as soon as the solved prompt's Exit runs dismissTo, and starts its reload then.
   let reload: { done: boolean } | null = null;
   jest.spyOn(jest.requireMock('expo-router'), 'useRouter')
     .mockReturnValue({ dismissTo: () => { reload = settledFlag(waitForPendingCompletion(60000)); } });
@@ -61,6 +62,7 @@ test('the reload started on return to the board waits for the whole save, includ
     await act(async () => { fakeBoard.userMove(moves[i]); });
     await wait();
   }
+  await act(async () => { solvedPrompt.props.onExit(); });
 
   expect(reload).not.toBeNull();
   expect(reload!.done).toBe(false);

@@ -12,6 +12,7 @@ import { getFocusedRouteNameFromRoute } from "expo-router/react-navigation";
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import GlobalStyle from '@/context/GlobalStyle';
 import { LinearGradient } from 'expo-linear-gradient';
+import ScreenHeader from '@/components/ScreenHeader';
 import GlassBlurView from '@/components/GlassBlurView';
 import { ScreenStackHeaderBackButtonImage } from 'react-native-screens';
 import { useIsTablet } from '@/hooks/useIsTablet';
@@ -131,16 +132,6 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
             headerBackButtonDisplayMode: 'minimal'
           })}
         />
-        <Stack.Screen
-          name="auth/log_in"
-          options={() => ({
-            title: '',
-            animation: 'ios_from_right',
-            headerShown: true,
-            headerBackVisible: true,
-            headerBackButtonDisplayMode: 'minimal'
-          })}
-        />
         <Stack.Protected guard={authUserId !== null}>
           <Stack.Screen
             name="(tabs)"
@@ -162,14 +153,15 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
               };
             }}
           />
+          {/* Puzzle and lesson screens get the solid app header (DESIGN.md → Header and footer).
+              It stays `headerTransparent` so the screens' board layout, which measures the header, holds. */}
           <Stack.Screen
             name="puzzles/demo_puzzle"
             options={() => ({
               title: 'Rated Puzzle',
               animation: 'ios_from_right',
               headerShown: true,
-              headerBackVisible: true,
-              headerBackButtonDisplayMode: 'minimal'
+              header: ({ options }) => <ScreenHeader title={options.title} />,
             })}
           />
           <Stack.Screen
@@ -177,8 +169,7 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
             options={() => ({
               animation: 'ios_from_right',
               headerShown: true,
-              headerBackVisible: true,
-              headerBackButtonDisplayMode: 'minimal'
+              header: ({ options }) => <ScreenHeader title={options.title} />,
             })}
           />
           <Stack.Screen
@@ -187,8 +178,9 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
               title: 'Profile',
               animation: 'ios_from_right',
               headerShown: true,
-              headerBackVisible: true,
-              headerBackButtonDisplayMode: 'minimal'
+              // Solid like the other pushed screens. It stays `headerTransparent` (a non-transparent
+              // custom header gets the safe area twice); the screen pads its content by the header height.
+              header: ({ options }) => <ScreenHeader title={options.title} />,
             })}
           />
         </Stack.Protected>

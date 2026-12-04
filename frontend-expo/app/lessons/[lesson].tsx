@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Markdown from 'react-native-markdown-display';
 import LessonPuzzle from "@/components/puzzles/LessonPuzzle";
 import LessonQuiz from "@/components/lessons/LessonQuiz";
+import LessonPager from "@/components/lessons/LessonPager";
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { useEffect } from "react";
 
@@ -179,26 +180,8 @@ export default function Lesson() {
                             {String(body)}
                         </Markdown>
 
-                        <View style={{...styles.hStack, gap: isTablet ? 30 : 20}}>
-
-                            <TouchableOpacity style={{flex: 1, opacity: page > 1 ? 1 : 0.4}} onPress={() => {
-                                    pageBack();
-                                }}>
-                                <GlassBlurView theme={theme} isTablet={isTablet} color={theme.primaryButton} glass={'clear'} />
-                                <Text style={{...styles.h4, color: theme.primaryText, textAlign: 'center', padding: 15}}>
-                                    Previous
-                                </Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity style={{flex: 1}} onPress={() => {
-                                    pageForward();
-                                }}>
-                                <GlassBlurView theme={theme} isTablet={isTablet} color={theme.secondaryButton} glass={'clear'} />
-                                <Text style={{...styles.h4, color: theme.secondaryText, textAlign: 'center', padding: 15}}>
-                                    {page < stepCount ? 'Next' : 'Complete'}
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
+                        <LessonPager onBack={pageBack} onForward={pageForward} canGoBack={page > 1} canGoForward
+                            isLast={page >= stepCount} />
                     </ScrollView>
                 </ThemeBackground>
             </GestureHandlerRootView>

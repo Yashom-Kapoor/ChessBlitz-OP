@@ -35,7 +35,7 @@ test('preserves ranking filters and associates each photo by ID, not display nam
     { userId: 'me', rank: 2, name: 'Alex', rating: 0, avatarUrl: 'my-photo', isYou: true },
   ]);
   expect(result.photosUnavailable).toBe(false);
-  expect(mockFetch).toHaveBeenCalledWith('http://192.168.1.50:5000/leaderboards/35/elo', {
+  expect(mockFetch).toHaveBeenCalledWith('http://192.168.1.50:5000/leaderboards/all/elo', {
     headers: { Authorization: 'Bearer test-token' },
   });
 });
@@ -65,4 +65,17 @@ test('does not make unauthenticated requests', async () => {
   (supabase.auth.getSession as jest.Mock).mockResolvedValue({ data: { session: null } });
   await expect(getRankings()).rejects.toThrow('No session');
   expect(mockFetch).not.toHaveBeenCalled();
+});
+
+test('weekly uses the class standings and preserves the order of signed Elo gains', async () => {
+  const classroom = { classroom_id: 1, name: 'Class #1' };
+  mockFetch.mockResolvedValue({ ok: true, json: async () => ({ classroom, rankings: [
+    { student_id: 'other', name: 'Alex', rating: 27 }, { student_id: 'me', name: 'Alex', rating: -2 },
+  ] }) });
+  const result = await getRankings('weekly');
+  expect(mockFetch).toHaveBeenCalledWith(expect.stringMatching(/\/leaderboards\/weekly$/), expect.anything());
+  expect(result.classroom).toEqual(classroom);
+  expect(result.rankings.map(row => [row.rank, row.rating, row.avatarUrl])).toEqual([
+    [1, 27, 'their-photo'], [2, -2, 'my-photo'],
+  ]);
 });

@@ -1,3 +1,4 @@
+from datetime import datetime
 from functools import wraps
 import os
 import random
@@ -12,6 +13,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, redirect, render_template, request, g
 from flask_cors import CORS
 from postgrest import SyncPostgrestClient
+from postgrest.exceptions import APIError
 from postgrest.constants import DEFAULT_POSTGREST_CLIENT_HEADERS
 from supabase import Client, create_client
 
@@ -186,11 +188,6 @@ def get_user_info(supabase):
         .execute()
     return res.data
 
-def update_user_info(supabase, token, update_info):
-    user_id = g.user_id
-    res = supabase.table("Users").update(update_info).eq("user_id", user_id).execute()
-    return res.data
-
 # -------- PUZZLES --------
 
 PUZZLE_THEMES = frozenset({
@@ -240,38 +237,6 @@ def get_puzzle_by_id(puzzle_id: str, client=None):
         print(f"Error fetching puzzle: {e}")
         return None
 
-# Mark puzzle as completed
-def record_puzzle_completion(puzzle_id: str, student_id: str, completed: bool, time: int, rating_gain: int, supabase):
-    try:
-        response = (
-            supabase
-            .table("Puzzle_Attempts")
-            .insert({
-                "puzzleid": puzzle_id,
-                "studentid": student_id,
-                "completed": completed,
-                "time_elapsed": time,
-                "rating_gain": rating_gain
-            })
-            .execute()
-        )
-
-        return response.data[0] if response.data else None
-
-    except Exception as e:
-        print(f"Error recording puzzle attempt: {e}")
-        return None
-
-def update_elo(rating_a, rating_b, score_a, k=32):
-    """
-    rating_a: player rating
-    rating_b: opponent rating
-    score_a: 1 (win), 0.5 (draw), 0 (loss)
-    """
-    expected_score = 1 / (1 + 10 ** ((rating_b - rating_a) / 400))
-    new_rating_a = rating_a + k * (score_a - expected_score)
-    return new_rating_a
-
 # -------- THEME RATINGS --------
 # One row per student in "Ratings", with an `overall` column plus one column per puzzle theme
 # (fork, pin, skewer, ...). Theme names match the Lichess tags stored in Puzzles.Themes.
@@ -282,46 +247,6 @@ def get_theme_ratings(supabase, user_id):
         .maybe_single() \
         .execute()
     return (res.data if res else None) or {}
-
-def puzzle_theme_names(themes):
-    """Puzzles.Themes may be a space-separated string or a list; return a list of names."""
-    if not themes:
-        return []
-    if isinstance(themes, str):
-        return themes.split()
-    return [str(t) for t in themes]
-
-def theme_column(row, theme):
-    """The Ratings column for a theme, matching case-insensitively (backRankMate vs backrankmate)."""
-    if theme in row:
-        return theme
-    lowered = theme.lower()
-    return next((key for key in row if key.lower() == lowered), None)
-
-def update_theme_ratings(supabase, user_id, themes, puzzle_rating, completed):
-    """Apply the Elo update to every theme column this puzzle is tagged with."""
-    try:
-        row = get_theme_ratings(supabase, user_id)
-        if not row:
-            return {}
-
-        updates = {}
-        for theme in puzzle_theme_names(themes):
-            column = theme_column(row, theme)
-            if column is None or column in ("student_id", "name", "overall"):
-                continue
-            current = row.get(column)
-            if not isinstance(current, (int, float)):
-                current = 1000
-            updates[column] = round(update_elo(current, puzzle_rating, int(completed)))
-
-        if updates:
-            supabase.table("Ratings").update(updates).eq("student_id", user_id).execute()
-        return updates
-
-    except Exception as e:
-        print(f"Error updating theme ratings: {e}")
-        return {}
 
 def get_puzzle_attempt(puzzle_id: str, student_id: str, supabase):
     ...
@@ -519,10 +444,6 @@ def get_shop_prices(supabase):
     res = supabase.table('Shop-Items').select('*').execute()
     return res.data
 
-def get_item_price(supabase, item):
-    res = supabase.table('Shop-Items').select('*').eq("item_name", item).maybe_single().execute()
-    return res.data if res else None
-
 def update_currency(supabase, token, currency_gain):
     data = get_shop_data(supabase)
     if data is None:
@@ -546,8 +467,7 @@ def set_currency(supabase, token, value):
     return value
 
 def set_all_items(supabase, token, unlocked: bool):
-    """Set every purchasable item column to `unlocked` in one update. Dev tooling only.
-    Goes direct rather than looping unlock_item(), which refuses already-unlocked rows."""
+    """Set every purchasable item column to `unlocked` in one update. Dev tooling only."""
     shop = get_shop_data(supabase)
     if shop is None:
         return None
@@ -572,14 +492,6 @@ def ensure_shop_row(supabase, token):
     user_id = g.user_id
     supabase.table('Shop').insert({"student_id": user_id, "currency": 0}).execute()
     return get_shop_data(supabase)
-
-def unlock_item(supabase, token, item):
-    data = get_shop_data(supabase)
-    if data is None or data.get(item):
-        return False
-    user_id = g.user_id
-    supabase.table('Shop').update({item: True}).eq("student_id", user_id).execute()
-    return True
 
 # ======================== FLASK ROUTES ========================
 
@@ -734,64 +646,107 @@ def get_puzzle_route(puzzle_id):
         "themes": puzzle["Themes"]
     }), 200
     
-# Mark puzzle as completed
-@app.route("/puzzles/completed", methods=["POST"])
+def puzzle_rpc(name, params, status=200):
+    client = get_supabase_with_auth(get_bearer_token(request))
+    try:
+        result = client.rpc(name, params).execute().data
+        if result is None:
+            return jsonify({"error": "Player profile not found."}), 404
+        return jsonify(result), status
+    except APIError as error:
+        if error.code in {"PT400", "PT404", "PT409"}:
+            return jsonify({"error": error.message}), int(error.code[2:])
+        app.logger.exception("Database call %s failed", name)
+    except Exception:
+        app.logger.exception("Database call %s failed", name)
+    return jsonify({"error": "Could not save or load your puzzle data. Please try again."}), 500
+
+
+def json_object():
+    body = request.get_json(silent=True)
+    return body if isinstance(body, dict) else {}
+
+
+def valid_board_id(value):
+    try:
+        return isinstance(value, str) and str(uuid.UUID(value)) == value
+    except ValueError:
+        return False
+
+
+@app.post("/puzzles/board")
+@require_auth
+def open_rated_board_route():
+    legacy = json_object().get("legacy")
+    params = {}
+    if legacy is not None:
+        if not isinstance(legacy, dict):
+            return jsonify({"error": "Invalid saved board."}), 400
+        ids, solved = legacy.get("puzzleIds"), legacy.get("completedIds")
+        if not (
+            isinstance(ids, list)
+            and len(ids) == 9
+            and all(isinstance(i, str) and 0 < len(i) <= 100 for i in ids)
+            and len(set(ids)) == 9
+            and isinstance(solved, list)
+            and len(solved) <= 9
+            and all(i in ids for i in solved)
+        ):
+            return jsonify({"error": "Invalid saved puzzles."}), 400
+        try:
+            started = datetime.fromisoformat(legacy["startedAt"])
+            if started.tzinfo is None:
+                raise ValueError
+        except (KeyError, ValueError, TypeError):
+            return jsonify({"error": "Invalid saved board date."}), 400
+        params = {"legacy_ids": ids, "legacy_solved": solved, "legacy_started": started.isoformat()}
+    return puzzle_rpc("open_rated_board", params)
+
+
+@app.post("/puzzles/completed")
 @require_auth
 @require_account("save your progress")
 def completed_puzzle_route():
-    token = get_bearer_token(request)
-    supabase = get_supabase_with_auth(token)
-    data = request.get_json()
+    body = json_object()
+    puzzle_id, won, elapsed = body.get("puzzleid"), body.get("completed"), body.get("time_elapsed")
+    if body.get("studentid", g.user_id) != g.user_id:
+        return jsonify({"error": "The signed-in player changed."}), 403
+    board_id = body.get("board_id")
+    if not (
+        isinstance(puzzle_id, str)
+        and 0 < len(puzzle_id) <= 100
+        and isinstance(won, bool)
+        and (elapsed is None or type(elapsed) is int and 0 <= elapsed <= 2147483647)
+        and (board_id is None or valid_board_id(board_id))
+    ):
+        return jsonify({"error": "Missing or invalid puzzle parameters."}), 400
+    return puzzle_rpc(
+        "save_puzzle_attempt",
+        {"puzzle_id": puzzle_id, "won": won, "elapsed": elapsed, "rated_board": board_id},
+        201,
+    )
 
-    puzzle_id = data.get("puzzleid")
-    student_id = data.get("studentid")
-    completed = data.get("completed")
-    time_elapsed = data.get("time_elapsed")
-
-    # Basic validation, before any database work
-    if not puzzle_id or not student_id or not isinstance(completed, bool):
-        return jsonify({"error": "Missing or invalid parameters"}), 400
-
-    info = get_user_info(supabase)
-    student_rating = info["rating"]
-    puzzles_completed = info["puzzles_completed"]
-    puzzle = get_puzzle_by_id(puzzle_id)
-    puzzle_rating = puzzle["Rating"]
-    new_rating = round(update_elo(student_rating, puzzle_rating, int(completed)))
-    rating_gain = new_rating - student_rating
-
-    result = record_puzzle_completion(puzzle_id, student_id, completed, time_elapsed, rating_gain, supabase)
-
-    update_user_info(supabase, token, update_info={ "rating": new_rating, "puzzles_completed": puzzles_completed + 1 })
-
-    # No blitz per puzzle: blitz comes from claiming a finished Rated board (/puzzles/board-reward).
-    theme_updates = update_theme_ratings(supabase, g.user_id, puzzle.get("Themes"), puzzle_rating, completed)
-
-    if not result:
-        return jsonify({"error": "Failed to record attempt"}), 500
-
-    return jsonify({
-        "message": "Puzzle attempt recorded",
-        "data": result,
-        # The player's numbers after this attempt, so the app can show them without reloading.
-        "rating": new_rating,
-        "puzzles_completed": puzzles_completed + 1,
-        "theme_ratings": theme_updates
-    }), 201
-
-# Blitz for finishing all nine puzzles on a Rated board. The app tracks the board, so this trusts it.
-BOARD_REWARD = 1000
-
-@app.route("/puzzles/board-reward", methods=["POST"])
+@app.post("/puzzles/board-reward")
 @require_auth
 @require_account("earn blitz")
 def board_reward_route():
-    token = get_bearer_token(request)
-    supabase = get_supabase_with_auth(token)
-    if not update_currency(supabase, token, BOARD_REWARD):
-        return jsonify({"error": "Could not add the reward. Please try again."}), 500
-    shop = get_shop_data(supabase) or {}
-    return jsonify({"currency": shop.get("currency")}), 201
+    board_id = json_object().get("board_id")
+    if not valid_board_id(board_id):
+        return jsonify({"error": "A rated board ID is required."}), 400
+    return puzzle_rpc("claim_rated_board", {"board_id": board_id}, 201)
+
+
+@app.post("/puzzles/board/continue")
+@require_auth
+def advance_rated_board_route():
+    body = json_object()
+    board_id, theme = body.get("board_id"), body.get("theme")
+    if not valid_board_id(board_id) or (
+        theme is not None and (not isinstance(theme, str) or theme not in PUZZLE_THEMES)
+    ):
+        return jsonify({"error": "Choose a valid board and tactic."}), 400
+    return puzzle_rpc("advance_rated_board", {"board_id": board_id, "focus_theme": theme})
+
 
 # -------- LESSONS (CONTENT SUBTEAM) --------
 lessons = [
@@ -1113,6 +1068,18 @@ def route_get_students(classroom_id):
     return jsonify(students)
 
 # -------- LEADERBOARD MANAGEMENT --------
+@app.get("/leaderboards/weekly")
+@require_auth
+def weekly_classroom_leaderboard():
+    client = get_supabase_with_auth(get_bearer_token(request))
+    try:
+        result = client.rpc("get_my_weekly_leaderboard", {}).execute()
+        return jsonify(result.data)
+    except Exception:
+        app.logger.exception("Weekly classroom leaderboard lookup failed")
+        return jsonify({"error": "Could not load weekly rankings."}), 500
+
+
 # Get students in a classroom
 @app.route("/leaderboards/<classroom_id>/<sorting_method>", methods=["GET"])
 @require_auth
@@ -1164,32 +1131,7 @@ def get_prices():
 @require_auth
 @require_account("use the shop")
 def buy_item(item):
-    token = get_bearer_token(request)
-    supabase = get_supabase_with_auth(token)
-
-    data = get_item_price(supabase, item)
-    if data is None:
-        return jsonify({"error": "Item not found"}), 404
-    
-    price = data["currency_cost"]
-
-    if price is None:
-        return jsonify({"error": "Item not found"}), 404
-
-    shop = get_shop_data(supabase)
-    if shop is None:
-        return jsonify({"error": "Shop not found"}), 404
-
-    if shop.get(item):
-        return jsonify({"error": "Item already unlocked"}), 400
-
-    if not update_currency(supabase, token, -1 * price):
-        return jsonify({"error": "Not enough currency"}), 400
-    
-    if not unlock_item(supabase, token, item):
-        return jsonify({"error": "Item already unlocked"}), 400
-
-    return jsonify({"message": "Success!"}), 200
+    return puzzle_rpc("buy_shop_item", {"item": item})
 
 # ======================== DEV TOOLS ========================
 # All gated by DEV_TOOLS=1 (see require_dev) — they 404 when it is off. The consumer is the dev

@@ -3,6 +3,7 @@ import { Themes } from "@/constants/Themes";
 import { themeBackground } from '@/components/ThemeBackground';
 import GlobalStyle from "@/context/GlobalStyle";
 import { useRouter } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useState } from "react";
 import { Alert, Image, ImageBackground, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -16,6 +17,7 @@ export default function SignUpScreen() {
     const router = useRouter(); // Access router object
     const theme = Themes.default;
     const isTablet = useIsTablet();
+    const headerHeight = useHeaderHeight();
 
     const [username, setUsername] = useState('');
     const [firstName, setFirstName] = useState('');
@@ -116,12 +118,14 @@ export default function SignUpScreen() {
 
     const styles = GlobalStyle(theme, isTablet);
     const localStyles = StyleSheet.create({
+        // The card starts under the header, so the back button never overlaps it.
         landingContainer: {
+            flex: 1,
             gap: 20,
             flexDirection: 'column',
-            marginBottom: 100,
             alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: 'flex-start',
+            paddingTop: headerHeight + (isTablet ? 60 : 16),
         },
 
         backgroundImg: {
@@ -151,7 +155,7 @@ export default function SignUpScreen() {
             <SafeAreaProvider style={localStyles.landingContainer}>
 
                 <AuthCard isTablet={isTablet}>
-                    <AuthTitle isTablet={isTablet} subtitle="sign up to join" />
+                    <AuthTitle isTablet={isTablet} />
                     <AuthField isTablet={isTablet} required label="Username" placeholder="username" value={username} onChangeText={setUsername} />
                     <View style={{ flexDirection: 'row', gap: 12 }}>
                         <AuthField isTablet={isTablet} required label="First Name" placeholder="first name" value={firstName} onChangeText={setFirstName} style={{ flex: 1 }} />

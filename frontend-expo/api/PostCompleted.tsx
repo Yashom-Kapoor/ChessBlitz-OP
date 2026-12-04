@@ -2,9 +2,13 @@ import { getApiUrl } from "@/constants/urls";
 import { supabase } from "@/api/SupabaseClient";
 import { announceCompletionSaved, trackCompletion } from "@/utils/pendingCompletion";
 import { recordGuestResult } from "@/utils/guestProgress";
+import type { RatedBoard } from "./BoardReward";
+
+type SavedAttempt = { board?: RatedBoard } | null;
 
 export interface CompletedPuzzleData {
     studentid: string;
+    boardId?: string;
     puzzleid: string;
     completed: boolean;
     timeElapsed?: number; // seconds
@@ -17,16 +21,17 @@ export interface CompletedPuzzleData {
 }
 
 /** Saves a result. Screens that reload rating or coins wait for it via `waitForPendingCompletion`. */
-export function postCompletedPuzzle(data: CompletedPuzzleData): Promise<unknown> {
+export function postCompletedPuzzle(data: CompletedPuzzleData): Promise<SavedAttempt> {
     const save = sendCompletedPuzzle(data);
     trackCompletion(save);
     return save;
 }
 
-async function sendCompletedPuzzle(data: CompletedPuzzleData): Promise<unknown> {
+async function sendCompletedPuzzle(data: CompletedPuzzleData): Promise<SavedAttempt> {
     try {
         const payload = {
             studentid: data.studentid,
+            ...(data.boardId ? { board_id: data.boardId } : {}),
             puzzleid: data.puzzleid,
             completed: data.completed,
             ...(data.timeElapsed !== undefined ? { time_elapsed: data.timeElapsed } : {}),
@@ -45,7 +50,7 @@ async function sendCompletedPuzzle(data: CompletedPuzzleData): Promise<unknown> 
                 puzzleRating, themes: data.themes, completed: data.completed,
             });
             announceCompletionSaved(saved);
-            return saved;
+            return null;
         }
 
         const response = await fetch(`${getApiUrl()}/puzzles/completed`, {

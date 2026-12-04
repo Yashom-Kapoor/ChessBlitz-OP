@@ -3,11 +3,16 @@ import React, { act } from 'react';
 import { create, ReactTestRenderer } from 'react-test-renderer';
 import { Alert, Modal, Text, TextInput, TouchableOpacity } from 'react-native';
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
-import LogInScreen from '@/app/auth/log_in';
+// The landing page is the sign-in screen.
+import LogInScreen from '@/app/index';
 import { checkConnection } from '@/utils/network';
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), Redirect: () => null }));
+jest.mock('@/context/UserContext', () => ({ useUser: () => ({ authUserId: null }) }));
+jest.mock('react-native-reanimated', () => ({ configureReanimatedLogger: jest.fn(), ReanimatedLogLevel: { warn: 1 } }));
+jest.mock('@/assets/images/brand/chessblitz_logo.svg', () => () => null);
+jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 64 }));
 jest.mock('@/api/SupabaseClient', () => ({ supabase: { auth: { signInWithPassword: jest.fn() } } }));
 jest.mock('@/utils/network', () => ({ ...jest.requireActual('@/utils/network'), checkConnection: jest.fn() }));
 jest.mock('@/components/ThemeBackground', () => ({ __esModule: true, default: ({ children }: any) => children, themeBackground: () => undefined }));
