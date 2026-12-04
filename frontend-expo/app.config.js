@@ -49,6 +49,7 @@ export default {
     extra: {
       supabaseUrl: process.env.EXPO_SUPABASE_URL,
       supabaseKey: process.env.EXPO_SUPABASE_KEY,
+      apiBaseUrl: process.env.EXPO_PUBLIC_API_URL || process.env.EXPO_API_BASE_URL,
     },
   },
 };

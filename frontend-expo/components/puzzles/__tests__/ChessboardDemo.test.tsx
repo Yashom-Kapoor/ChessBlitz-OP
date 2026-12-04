@@ -58,3 +58,33 @@ test('a failed category lookup shows the error and never initializes an unrelate
   expect(root.root.findAllByType('board' as any)).toHaveLength(0);
   expect(JSON.stringify(root.toJSON())).toContain('No puzzles found for this theme.');
 });
+
+test('a lesson puzzle whose id is missing falls back to a puzzle from the lesson theme', async () => {
+  (fetchPuzzle as jest.Mock).mockRejectedValue(new Error('Puzzle not found'));
+  const loaded = jest.fn();
+  await act(async () => { root = create(<ChessboardDemo puzzleId="gone-id" puzzleTheme="skewer" onPuzzleLoaded={loaded} />); });
+  expect(fetchPuzzle).toHaveBeenCalledWith('gone-id');
+  expect(fetchRandomPuzzle).toHaveBeenCalledWith('skewer');
+  expect(loaded).toHaveBeenCalledWith(puzzle('random'));
+});
+
+test('a missing lesson puzzle with an empty theme still loads some puzzle', async () => {
+  (fetchPuzzle as jest.Mock).mockRejectedValue(new Error('Puzzle not found'));
+  (fetchRandomPuzzle as jest.Mock).mockImplementation((theme?: string) => theme
+    ? Promise.reject(new Error('No puzzles found for this theme.')) : Promise.resolve(puzzle('any')));
+  const loaded = jest.fn();
+  await act(async () => { root = create(<ChessboardDemo puzzleId="gone-id" puzzleTheme="skewer" onPuzzleLoaded={loaded} />); });
+  expect(fetchRandomPuzzle).toHaveBeenNthCalledWith(1, 'skewer');
+  expect(fetchRandomPuzzle).toHaveBeenNthCalledWith(2);
+  expect(loaded).toHaveBeenCalledWith(puzzle('any'));
+});
+
+test('a category whose lookup fails does not fall back to an unrelated puzzle', async () => {
+  (fetchRandomPuzzle as jest.Mock).mockImplementation((theme?: string) => theme
+    ? Promise.reject(new Error('No puzzles found for this theme.')) : Promise.resolve(puzzle('unrelated')));
+  const loaded = jest.fn();
+  await act(async () => { root = create(<ChessboardDemo puzzleTheme="pin" onPuzzleLoaded={loaded} />); });
+  expect(fetchRandomPuzzle).toHaveBeenCalledTimes(1);
+  expect(loaded).not.toHaveBeenCalled();
+  expect(JSON.stringify(root.toJSON())).toContain('No puzzles found for this theme.');
+});

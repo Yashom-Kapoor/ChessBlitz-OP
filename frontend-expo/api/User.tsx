@@ -28,3 +28,20 @@ export async function getCurrentUser() {
   }
   return { ...user, user_id: session.user.id, avatar_url: avatarUrl };
 }
+
+/** Saves how many lessons the player has finished. The server keeps the higher count and returns it. */
+export async function saveLessonsCompleted(lessonsCompleted: number): Promise<number> {
+  const session = (await supabase.auth.getSession()).data.session;
+  if (!session) throw new Error("No session");
+
+  const res = await fetch(`${getApiUrl()}/users/me/lessons`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lessons_completed: lessonsCompleted }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !Number.isInteger(data?.lessons_completed)) {
+    throw new Error(data?.error || 'Could not save your lesson progress.');
+  }
+  return data.lessons_completed;
+}

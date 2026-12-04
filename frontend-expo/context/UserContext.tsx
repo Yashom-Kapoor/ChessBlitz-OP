@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
-import { getCurrentUser } from '@/api/User';
+import { getCurrentUser, saveLessonsCompleted } from '@/api/User';
 import { uploadAvatar } from '@/api/Avatars';
 import { updateLeaderboardName } from '@/api/LeaderboardName';
 import { readStoredUserId, supabase } from '@/api/SupabaseClient';
 import { onCompletionSaved } from '@/utils/pendingCompletion';
-import { clearGuestData, readGuestProgress } from '@/utils/guestProgress';
+import { clearGuestData, readGuestProgress, recordGuestLessons } from '@/utils/guestProgress';
 
 interface UserData {
   userId: string;
@@ -15,6 +15,8 @@ interface UserData {
   joinDate: string;
   totalPuzzlesSolved: string;
   overallRating: string;
+  /** Lessons finished on the roadmap, in order; the next one is unlocked. */
+  lessonsCompleted: number;
 }
 
 interface UserContextType {
@@ -29,6 +31,8 @@ interface UserContextType {
   updateUserData: (updates: Partial<UserData>) => void;
   saveAvatar: (base64: string, userId: string) => Promise<void>;
   saveLeaderboardName: (nickname: string | null, userId: string) => Promise<void>;
+  /** Records that the first `lessonsCompleted` lessons are finished (never lowers it) and saves it. */
+  saveLessonProgress: (lessonsCompleted: number) => Promise<void>;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
@@ -45,6 +49,7 @@ const emptyUser: UserData = {
     joinDate: 'Loading...',
     totalPuzzlesSolved: 'Loading...',
     overallRating: 'Loading...',
+    lessonsCompleted: 0,
 };
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
@@ -76,6 +81,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         ...previous,
         overallRating: String(progress.rating),
         totalPuzzlesSolved: String(progress.puzzlesCompleted),
+        lessonsCompleted: Math.max(previous.lessonsCompleted, progress.lessonsCompleted),
       });
       return;
     }
@@ -92,6 +98,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         joinDate: formatFullDate(data.created_at),
         totalPuzzlesSolved: data.puzzles_completed,
         overallRating: data.rating,
+        lessonsCompleted: Math.max(
+          previous.userId === data.user_id ? previous.lessonsCompleted : 0,
+          Number.isInteger(data.lessons_completed) ? data.lessons_completed : 0,
+        ),
       }));
     } catch (error) {
       console.log('Error loading user:', error);
@@ -189,8 +199,30 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     setUserData(previous => previous.userId === userId ? { ...previous, leaderboardName } : previous);
   }, []);
 
+  const saveLessonProgress = useCallback(async (lessonsCompleted: number) => {
+    const userId = currentUserId.current;
+    if (!userId || !Number.isInteger(lessonsCompleted) || lessonsCompleted < 0) return;
+    // Unlock right away; the save happens behind it.
+    setUserData(previous => previous.userId !== userId ? previous : {
+      ...previous,
+      lessonsCompleted: Math.max(previous.lessonsCompleted, lessonsCompleted),
+    });
+    try {
+      const saved = isGuest.current
+        ? await recordGuestLessons(userId, lessonsCompleted)
+        : await saveLessonsCompleted(lessonsCompleted);
+      if (currentUserId.current !== userId) return;
+      setUserData(previous => previous.userId !== userId ? previous : {
+        ...previous,
+        lessonsCompleted: Math.max(previous.lessonsCompleted, saved),
+      });
+    } catch (error) {
+      console.warn('Could not save lesson progress:', error);
+    }
+  }, []);
+
   return (
-    <UserContext.Provider value={{ authUserId: authState.userId, authReady: authState.ready, authOffline: authState.offline, isGuest: authState.guest, userData, loadUser, updateUserData, saveAvatar, saveLeaderboardName }}>
+    <UserContext.Provider value={{ authUserId: authState.userId, authReady: authState.ready, authOffline: authState.offline, isGuest: authState.guest, userData, loadUser, updateUserData, saveAvatar, saveLeaderboardName, saveLessonProgress }}>
       {children}
     </UserContext.Provider>
   );
