@@ -1,9 +1,10 @@
 import { getApiUrl } from "@/constants/urls";
 import { supabase } from "@/api/SupabaseClient";
-import { trackCompletion } from "@/utils/pendingCompletion";
+import { announceCompletionSaved, trackCompletion } from "@/utils/pendingCompletion";
+import { recordGuestResult } from "@/utils/guestProgress";
 import type { RatedBoard } from "./BoardReward";
 
-type SavedAttempt = { board?: RatedBoard };
+type SavedAttempt = { board?: RatedBoard } | null;
 
 export interface CompletedPuzzleData {
     studentid: string;
@@ -14,6 +15,9 @@ export interface CompletedPuzzleData {
     hintsUsed?: number;
     undosUsed?: number;
     redosUsed?: number;
+    /** The puzzle's own rating and theme tags. A guest's rating is worked out from these on the device. */
+    puzzleRating?: number | string;
+    themes?: unknown;
 }
 
 /** Saves a result. Screens that reload rating or coins wait for it via `waitForPendingCompletion`. */
@@ -37,6 +41,18 @@ async function sendCompletedPuzzle(data: CompletedPuzzleData): Promise<SavedAtte
         };
 
         const { data: { session } } = await supabase.auth.getSession();
+        // A guest has no account on the server: their progress stays on this device.
+        if (session?.user.is_anonymous) {
+            if (session.user.id !== data.studentid) return null;
+            const puzzleRating = Number(data.puzzleRating);
+            if (!Number.isFinite(puzzleRating)) throw new Error('This puzzle has no rating to score against.');
+            const saved = await recordGuestResult(data.studentid, {
+                puzzleRating, themes: data.themes, completed: data.completed,
+            });
+            announceCompletionSaved(saved);
+            return null;
+        }
+
         const response = await fetch(`${getApiUrl()}/puzzles/completed`, {
             method: 'POST',
             headers: {
@@ -50,6 +66,23 @@ async function sendCompletedPuzzle(data: CompletedPuzzleData): Promise<SavedAtte
 
         if (!response.ok) {
             throw new Error(result.error || 'Failed to post completed puzzle');
+        }
+
+        // Hand the new numbers to the screens, unless the player signed out or switched meanwhile.
+        const { data: { session: now } } = await supabase.auth.getSession();
+        if (now?.user.id === data.studentid) {
+            const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+            const themeRatings: Record<string, number> = {};
+            for (const [theme, rating] of Object.entries(result?.theme_ratings ?? {})) {
+                const value = finite(rating);
+                if (value !== undefined) themeRatings[theme] = value;
+            }
+            announceCompletionSaved({
+                userId: data.studentid,
+                rating: finite(result?.rating),
+                puzzlesCompleted: finite(result?.puzzles_completed),
+                themeRatings,
+            });
         }
 
         return result;

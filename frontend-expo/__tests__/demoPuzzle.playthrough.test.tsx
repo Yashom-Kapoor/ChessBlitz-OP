@@ -9,7 +9,6 @@ import DemoPuzzle from '@/app/puzzles/demo_puzzle';
 import { fetchHint } from '@/api/GetHint';
 import { getHintTiers } from '@/api/GetHintTiers';
 import { WRONG_MOVE_MESSAGES } from '@/api/WrongMove';
-import { NO_MORE_HINTS_MESSAGE } from '@/utils/hintTiers';
 import { PUZZLES, fakeBoard, puzzleBar, toSupabasePuzzle } from '@/test-utils/puzzleScreen';
 
 const wait = async (ms: number) => {
@@ -57,16 +56,15 @@ describe('puzzle screen play-through (mocked /wrong-move)', () => {
         const playerMoves = Math.ceil(p.line.length / 2);
         for (let moveIndex = 1; moveIndex <= playerMoves; moveIndex++) {
             const tiers = await getHintTiers(p.id, moveIndex);
-            expect(puzzleBar.props.hintLabel).toBe('Hint');
+            expect(puzzleBar.props.available.hint).toBe(true);
 
             // Tap through every tier. Earlier tiers stay on screen.
             for (let k = 1; k <= tiers.length; k++) {
                 await tapHint();
                 expect(bubble(tree)).toBe(tiers.slice(0, k).join('\n\n'));
             }
-            expect(puzzleBar.props.hintLabel).toBe('No more');
-            await tapHint();
-            expect(bubble(tree)).toBe([NO_MORE_HINTS_MESSAGE, ...tiers].join('\n\n'));
+            // Out of hints: the button grays out until the next move.
+            expect(puzzleBar.props.available.hint).toBe(false);
 
             // A wrong move: a short message, the piece goes back, hints stay listed.
             const before = fakeBoard.game.fen();
@@ -82,14 +80,14 @@ describe('puzzle screen play-through (mocked /wrong-move)', () => {
             expect(Object.values(WRONG_MOVE_MESSAGES)).toContain(message);
             expect(rest).toEqual(tiers);
             expect(fakeBoard.game.fen()).toBe(before);
-            expect(puzzleBar.props.hintLabel).toBe('No more');
+            expect(puzzleBar.props.available.hint).toBe(false);
 
             // The correct move.
             await act(async () => fakeBoard.userMove(expected));
             await wait(1000); // opponent's reply
             if (moveIndex < playerMoves) {
                 expect(bubble(tree)).toBe('Great job! Keep going!');
-                expect(puzzleBar.props.hintLabel).toBe('Hint');
+                expect(puzzleBar.props.available.hint).toBe(true);
             } else {
                 expect(bubble(tree)).toBe('Congratulations! You completed the puzzle!');
             }
@@ -122,7 +120,7 @@ describe('puzzle screen play-through (mocked /wrong-move)', () => {
         await act(async () => puzzleBar.props.onUndo());
         await wait(100);
         expect(bubble(tree)).toBe('Need a hint?');
-        expect(puzzleBar.props.hintLabel).toBe('Hint');
+        expect(puzzleBar.props.available.hint).toBe(true);
         await tapHint();
         expect(bubble(tree)).toBe((await getHintTiers(p.id, 1))[0]);
         await act(async () => tree.unmount());

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { advanceRatedBoard, BoardPrize, claimBoardReward, openRatedBoard, RatedBoard } from '@/api/BoardReward';
+import { useUnlockedThemes } from '@/hooks/useUnlockedThemes';
 import { waitForPendingCompletion } from '@/utils/pendingCompletion';
 
 export type PuzzleBoard = RatedBoard & {
@@ -44,7 +45,15 @@ async function readLegacyBoard(key: string) {
   }
 }
 
-export function PuzzleBoardProvider({ userId = null, children }: { userId?: string | null; children: React.ReactNode }) {
+export function PuzzleBoardProvider({ userId = null, isGuest = false, children }: {
+  userId?: string | null;
+  /** Playing without an account: a finished board pays nothing and draws the next one locally. */
+  isGuest?: boolean;
+  children: React.ReactNode;
+}) {
+  const unlockedThemes = useUnlockedThemes();
+  const unlocked = useRef(unlockedThemes);
+  unlocked.current = unlockedThemes;
   const [board, setBoard] = useState<PuzzleBoard | null>(null);
   const current = useRef(board);
   const mounted = useRef(true);
@@ -88,6 +97,26 @@ export function PuzzleBoardProvider({ userId = null, children }: { userId?: stri
     if (claiming.current || finished?.status !== 'ready' || finished.claimed || finished.completedIds.length !== 9) return;
     claiming.current = true;
     try {
+      if (isGuest) {
+        // Loaded here so signed-in boards don't pull the random-set client.
+        const { fetchRandomPuzzleSet } = require('@/api/RandomPuzzleSet') as typeof import('@/api/RandomPuzzleSet');
+        const themes = finished.themes.length ? finished.themes : unlocked.current;
+        const drawn = await fetchRandomPuzzleSet(themes, finished.puzzleIds);
+        if (mounted.current && current.current?.id === finished.id) {
+          showBoard({
+            id: `${Date.now()}-guest`,
+            useDraw: false,
+            prize: null,
+            boostsRemaining: 0,
+            focusRequired: false,
+            themes: [...themes],
+            pieceThemes: drawn.map(puzzle => puzzle.theme),
+            puzzleIds: drawn.map(puzzle => puzzle.id),
+            completedIds: [],
+          });
+        }
+        return;
+      }
       await waitForPendingCompletion();
       const prize = await claimBoardReward(finished.id, userId);
       if (mounted.current && current.current?.id === finished.id) {
@@ -103,7 +132,7 @@ export function PuzzleBoardProvider({ userId = null, children }: { userId?: stri
     } finally {
       claiming.current = false;
     }
-  }, [load, showBoard, userId]);
+  }, [isGuest, load, showBoard, userId]);
 
   const advancing = useRef(false);
   const advance = useCallback(async (theme?: string) => {

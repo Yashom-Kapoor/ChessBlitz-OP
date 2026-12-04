@@ -33,9 +33,9 @@ jest.mock('@/context/ThemeContext', () => {
 
 jest.mock('@/context/GlobalStyle', () => () => new Proxy({}, { get: () => ({}) }));
 
-jest.mock('@/context/Backgrounds', () => {
+jest.mock('@/components/ThemeBackground', () => {
     const { View } = require('react-native');
-    return { BackgroundContext: ({ children }: any) => require('react').createElement(View, null, children) };
+    return { __esModule: true, default: ({ children }: any) => require('react').createElement(View, null, children) };
 });
 
 jest.mock('@/components/GlassBlurView', () => () => null);
@@ -54,6 +54,13 @@ jest.mock('@/api/GetHint', () => ({ fetchHint: jest.fn(async () => 'LLM hint') }
 // The retry prompt uses Reanimated layout animations this mock does not implement.
 // The screen still mounts it; these tests assert the hint bubble and the board.
 jest.mock('@/components/puzzles/WrongMovePrompt', () => () => null);
+jest.mock('@/components/puzzles/SolvedPrompt', () => (props: any) => {
+    require('./puzzleScreen').solvedPrompt.props = props;
+    return null;
+});
+
+// The board sizes itself to fit above the action bar; outside a safe-area provider, give it a phone bar.
+jest.mock('@/components/BottomBar', () => ({ useBottomBarMetrics: () => ({ height: 105 }) }));
 
 jest.mock('@/components/puzzles/PuzzleBar', () => (props: any) => {
     require('./puzzleScreen').puzzleBar.props = props;

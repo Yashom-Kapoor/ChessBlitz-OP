@@ -6,8 +6,11 @@ import { getRankings } from '@/api/Rankings';
 
 jest.mock('@/api/Rankings', () => ({ getRankings: jest.fn() }));
 jest.mock('@/context/UserContext', () => ({ useUser: () => ({ authUserId: 'alice' }) }));
+jest.mock('@/context/ThemeContext', () => ({ useTheme: () => ({ theme: require('@/constants/Themes').Themes.default }) }));
+jest.mock('@/components/ThemeBackground', () => ({ __esModule: true, default: ({ children }: any) => children }));
 jest.mock('@/hooks/useIsTablet', () => ({ useIsTablet: () => false }));
-jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+jest.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: require('react-native').View }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({}),
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),

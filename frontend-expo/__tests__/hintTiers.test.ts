@@ -1,6 +1,5 @@
 import { describe, expect, test } from '@jest/globals';
 import {
-    hintButtonLabel,
     initialHintState,
     isExhausted,
     revealNext,
@@ -9,10 +8,9 @@ import {
 } from '@/utils/hintTiers';
 
 describe('hint tiers', () => {
-    test('starts with nothing revealed and the normal button', () => {
+    test('starts with nothing revealed and hints available', () => {
         const s = initialHintState(1);
         expect(revealedHints(s)).toEqual([]);
-        expect(hintButtonLabel(s)).toBe('Hint');
         expect(isExhausted(s)).toBe(false);
     });
 
@@ -20,12 +18,11 @@ describe('hint tiers', () => {
         const tiers = Array.from({ length: n }, (_, i) => `tier ${i + 1}`);
         let s = withTiers(initialHintState(1), tiers);
         for (let i = 1; i <= n; i++) {
-            expect(hintButtonLabel(s)).toBe('Hint');
+            expect(isExhausted(s)).toBe(false);
             s = revealNext(s);
             expect(revealedHints(s)).toEqual(tiers.slice(0, i));
         }
         expect(isExhausted(s)).toBe(true);
-        expect(hintButtonLabel(s)).toBe('No more');
         // Tapping again changes nothing.
         expect(revealNext(s)).toBe(s);
     });
@@ -33,7 +30,6 @@ describe('hint tiers', () => {
     test('a move with zero tiers is exhausted straight away', () => {
         const s = withTiers(initialHintState(2), []);
         expect(isExhausted(s)).toBe(true);
-        expect(hintButtonLabel(s)).toBe('No more');
         expect(revealNext(s)).toBe(s);
     });
 
@@ -48,6 +44,6 @@ describe('hint tiers', () => {
         s = initialHintState(2);
         expect(s.tiers).toBeNull();
         expect(revealedHints(s)).toEqual([]);
-        expect(hintButtonLabel(s)).toBe('Hint');
+        expect(isExhausted(s)).toBe(false);
     });
 });

@@ -37,3 +37,13 @@ test('switching accounts starts with empty account data', async () => {
   await act(async () => { await context.loadShop(); });
   expect(context.currency).toBe(5);
 });
+test('prices are fetched once, and again only after a failure', async () => {
+  const { getShopPrices } = require('@/api/HandleShop');
+  getShopPrices.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ winter_board: 500 });
+  await act(async () => { await context.loadPrices(); });
+  expect(context.themePrices).toEqual({});
+  await act(async () => { await context.loadPrices(); });
+  await act(async () => { await context.loadPrices(); });
+  expect(getShopPrices).toHaveBeenCalledTimes(2);
+  expect(context.themePrices).toEqual({ winter_board: 500 });
+});

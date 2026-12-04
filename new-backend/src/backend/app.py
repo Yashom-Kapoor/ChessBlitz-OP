@@ -1,17 +1,25 @@
-from flask import Flask, jsonify, redirect, render_template, request, g
-from functools import wraps
-from flask_cors import CORS
-from dotenv import load_dotenv
-from supabase import Client, create_client
-from postgrest.exceptions import APIError
 from datetime import datetime
-import chess
+from functools import wraps
 import os
 import random
 import string
+import threading
+import time
 import uuid
-import requests
-import chess
+
+import httpx
+import jwt as pyjwt
+from dotenv import load_dotenv
+from flask import Flask, jsonify, redirect, render_template, request, g
+from flask_cors import CORS
+from postgrest import SyncPostgrestClient
+from postgrest.exceptions import APIError
+from postgrest.constants import DEFAULT_POSTGREST_CLIENT_HEADERS
+from supabase import Client, create_client
+
+from backend.generate_hints import generate_move, load_examples, openrouter_client
+from backend.hint_records import records_from_puzzle
+from backend.records_api import get_records, records_bp
 
 # ======================== SETUP ========================
 
@@ -20,20 +28,20 @@ load_dotenv()
 # Load Supabase
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+# Optional. With the project's JWT secret set, access tokens are checked here instead of by a
+# round trip to Supabase Auth on every request (Dashboard > Project Settings > JWT Keys).
+SUPABASE_JWT_SECRET = os.getenv("SUPABASE_JWT_SECRET")
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-# Load OpenRouter
-OPENROUTER_API_KEY = os.getenv("OPEN_ROUTER_KEY")
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+# One connection pool for every per-user database client, so requests reuse open connections
+# instead of paying for a new TLS handshake each time. HTTP/1.1: the pool is shared across threads.
+SUPABASE_HTTP = httpx.Client(timeout=30, follow_redirects=True)
 
 app = Flask(__name__)
 CORS(app)
 
-# Facts records for hints (Ticket 1): GET /puzzles/<id>/records
-try:
-    from backend.records_api import records_bp
-except ImportError:  # running app.py directly
-    from records_api import records_bp
+# Facts records (Puzzles_Mini_Records). Backend code reads them with records_api.get_records();
+# GET /puzzles/<id>/records is a debug-only view that 404s unless DEV_TOOLS=1.
 app.register_blueprint(records_bp)
 # ======================== AUTHORIZATION ========================
 
@@ -51,13 +59,81 @@ def get_bearer_token(request):
 
     return parts[1]
 
+class UserSupabase:
+    """Database access as one signed-in user (RLS applies), over the shared connection pool.
+
+    Only the database part of a Supabase client: building a whole client per request also built
+    auth, realtime and HTTP clients that were thrown away after one query."""
+
+    def __init__(self, jwt: str):
+        self.postgrest = SyncPostgrestClient(
+            f"{SUPABASE_URL}/rest/v1",
+            headers={**DEFAULT_POSTGREST_CLIENT_HEADERS, "apiKey": SUPABASE_KEY, "Authorization": f"Bearer {jwt}"},
+            http_client=SUPABASE_HTTP,
+        )
+
+    def table(self, table_name: str):
+        return self.postgrest.from_(table_name)
+
+    from_ = table
+
+    def rpc(self, fn: str, params=None, count=None, head: bool = False, get: bool = False):
+        return self.postgrest.rpc(fn, params or {}, count, head, get)
+
+
 def get_supabase_with_auth(jwt: str):
-    client = create_client(
-        supabase_url=SUPABASE_URL,
-        supabase_key=SUPABASE_KEY,
-    )
-    client.postgrest.auth(jwt)
-    return client
+    return UserSupabase(jwt)
+
+
+# A token Supabase Auth has accepted is trusted again for up to this long (never past its expiry),
+# so a burst of requests from one screen costs one Auth round trip, not one each.
+TOKEN_CACHE_SECONDS = 60
+_verified_tokens: dict = {}
+_verified_tokens_lock = threading.Lock()
+
+
+def verify_token(token: str) -> str:
+    """The user id for a valid access token. Raises if the token is invalid or expired."""
+    return verify_token_details(token)[0]
+
+
+def verify_token_details(token: str) -> tuple[str, bool]:
+    """(user id, whether it is an anonymous guest) for a valid access token.
+
+    "Continue without an account" signs in anonymously: a real Supabase user with no Users or Shop
+    row, whose progress stays on their device. Raises if the token is invalid or expired."""
+    now = time.time()
+    cached = _verified_tokens.get(token)
+    if cached and cached[1] > now:
+        return cached[0], cached[2]
+
+    try:
+        header = pyjwt.get_unverified_header(token)
+        claims = pyjwt.decode(token, options={"verify_signature": False})
+    except pyjwt.PyJWTError:
+        header, claims = {}, None  # Not a JWT: Supabase Auth gives the verdict.
+
+    if claims is not None and header.get("alg") == "HS256" and SUPABASE_JWT_SECRET:
+        verified = pyjwt.decode(token, SUPABASE_JWT_SECRET, algorithms=["HS256"], audience="authenticated")
+        user_id, anonymous = verified["sub"], verified.get("is_anonymous") is True
+    elif claims is not None and header.get("kid") and header.get("alg") != "HS256":
+        # Asymmetric signing keys: checked locally against the project's cached public keys.
+        verified = supabase.auth.get_claims(token)["claims"]
+        user_id, anonymous = verified["sub"], verified.get("is_anonymous") is True
+    else:
+        user = supabase.auth.get_user(token).user
+        user_id, anonymous = user.id, getattr(user, "is_anonymous", False) is True
+
+    if not user_id:
+        raise ValueError("Token has no user")
+    expiry = claims.get("exp") if claims else None
+    if isinstance(expiry, (int, float)):
+        with _verified_tokens_lock:
+            if len(_verified_tokens) > 1000:
+                for key in [k for k, (_, until, _) in _verified_tokens.items() if until <= now]:
+                    del _verified_tokens[key]
+            _verified_tokens[token] = (user_id, min(expiry, now + TOKEN_CACHE_SECONDS), anonymous)
+    return user_id, anonymous
 
 
 # Decorator: verify JWT, attach user_id to g, return 401 if invalid/missing
@@ -69,14 +145,26 @@ def require_auth(f):
             print("[auth] FAIL: no token in header")
             return jsonify({"error": "Missing authorization token"}), 401
         try:
-            user_response = supabase.auth.get_user(token)
-            g.user_id = user_response.user.id
-            print(f"[auth] OK: user_id={g.user_id}")
+            g.user_id, g.is_anonymous = verify_token_details(token)
         except Exception as e:
             print(f"[auth] FAIL: token present but verification failed — {e}")
             return jsonify({"error": "Invalid or expired token"}), 401
         return f(*args, **kwargs)
     return decorated
+
+
+# Decorator, stacked BELOW @require_auth: 403 for guests (anonymous sign-ins). They can play
+# puzzles and read hints and lessons, but saving progress, blitz, the shop, the leaderboard
+# nickname and classes need an account. The app keeps a guest's progress on their device instead.
+def require_account(action: str):
+    def wrap(f):
+        @wraps(f)
+        def decorated(*args, **kwargs):
+            if g.get("is_anonymous"):
+                return jsonify({"error": f"Create an account to {action}."}), 403
+            return f(*args, **kwargs)
+        return decorated
+    return wrap
 
 # Decorator: 404 unless DEV_TOOLS=1. Read per-request so flipping .env only needs a restart,
 # not a code change. Stack it ABOVE @require_auth so it runs first — with the flag off the route
@@ -168,48 +256,6 @@ def upsert_puzzle_completion(puzzle_id: str, student_id: str, completed: bool, s
 
 def get_student_progress(student_id: str, supabase):
     ...
-
-# -------- HINTS (LLM SUBTEAM) --------
-
-# Handle hints
-def generate_hint_with_openrouter(fen: str, move: str, player: str, model: str = "openai/gpt-4o-mini"):
-    headers = {
-        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-        "Content-Type": "application/json",
-    }
-
-    payload = {
-        "model": model,
-        "temperature": 0.7,
-        "max_tokens": 30,
-        "messages": [
-            {
-                "role": "system",
-                "content": (
-                    "You are a chess tutor. Do not give the best move explicitly. "
-                    "Guide the student toward discovering it themselves with a single hint."
-                    "Be brief (max TWENTY WORDS)"
-                ),
-            },
-            {
-                "role": "user",
-                "content": (
-                    f"In the position: {fen}. "
-                    f"It is {player}'s move. "
-                    f"The best move is {move}. "
-                    f"Provide a subtle but helpful hint."
-                ),
-            },
-        ],
-    }
-
-    response = requests.post(OPENROUTER_URL, headers=headers, json=payload)
-    print(response)
-    if response.status_code != 200:
-        return "No explanation available."
-
-    data = response.json()
-    return data["choices"][0]["message"]["content"]
 
 # -------- TEACHER PROFILE --------
 
@@ -403,8 +449,7 @@ def update_currency(supabase, token, currency_gain):
     if data is None:
         return False
     curr = data["currency"]
-    user_response = supabase.auth.get_user(token)
-    user_id = user_response.user.id
+    user_id = g.user_id
     if curr + currency_gain >= 0:
         supabase.table('Shop').update({"currency": curr + currency_gain}).eq("student_id", user_id).execute()
         return True
@@ -417,8 +462,7 @@ def set_currency(supabase, token, value):
     if data is None:
         return None
     value = max(0, int(value))
-    user_response = supabase.auth.get_user(token)
-    user_id = user_response.user.id
+    user_id = g.user_id
     supabase.table('Shop').update({"currency": value}).eq("student_id", user_id).execute()
     return value
 
@@ -432,8 +476,7 @@ def set_all_items(supabase, token, unlocked: bool):
     items = [item for item in items if item in shop]
     if not items:
         return []
-    user_response = supabase.auth.get_user(token)
-    user_id = user_response.user.id
+    user_id = g.user_id
     supabase.table('Shop').update({item: unlocked for item in items}).eq("student_id", user_id).execute()
     return items
 
@@ -446,12 +489,18 @@ def ensure_shop_row(supabase, token):
     shop = get_shop_data(supabase)
     if shop is not None:
         return shop
-    user_response = supabase.auth.get_user(token)
-    user_id = user_response.user.id
+    user_id = g.user_id
     supabase.table('Shop').insert({"student_id": user_id, "currency": 0}).execute()
     return get_shop_data(supabase)
 
 # ======================== FLASK ROUTES ========================
+
+# Reachability check for the app: no auth and no database, so it answers fast even when
+# Supabase is slow. The app tells "no internet" apart from "our server is down" with it.
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({"ok": True}), 200
+
 
 # -------- USER MANAGEMENT --------
 # Get user information
@@ -470,6 +519,7 @@ def get_user():
 
 @app.route("/users/me/leaderboard-name", methods=["PATCH"])
 @require_auth
+@require_account("appear on the leaderboard")
 def set_leaderboard_name():
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or "leaderboard_name" not in data:
@@ -655,6 +705,7 @@ def open_rated_board_route():
 
 @app.post("/puzzles/completed")
 @require_auth
+@require_account("save your progress")
 def completed_puzzle_route():
     body = json_object()
     puzzle_id, won, elapsed = body.get("puzzleid"), body.get("completed"), body.get("time_elapsed")
@@ -675,9 +726,9 @@ def completed_puzzle_route():
         201,
     )
 
-
 @app.post("/puzzles/board-reward")
 @require_auth
+@require_account("earn blitz")
 def board_reward_route():
     board_id = json_object().get("board_id")
     if not valid_board_id(board_id):
@@ -810,33 +861,29 @@ def delete_lesson(lesson_name):
 # Handle hints
 @app.route("/puzzles/<puzzle_id>/hints/<int:move_number>", methods=["GET"])
 def gethint(puzzle_id, move_number):
+    # Existing clients send the ply number, including the opponent's setup move.
+    if move_number < 2 or move_number % 2:
+        return jsonify({"error": "Invalid move number"}), 400
+
     try:
-        puzzle = get_puzzle_by_id(puzzle_id)
+        records = get_records(puzzle_id) if os.getenv("SUPABASE_SERVICE_KEY") else []
+        if not records:
+            puzzle = get_puzzle_by_id(puzzle_id)
+            if not puzzle:
+                return jsonify({"error": "Puzzle not found"}), 404
+            records = records_from_puzzle(puzzle_id, puzzle, [])
 
-        if not puzzle:
-            return jsonify({"error": "Puzzle not found"}), 404
-
-        moves = puzzle["Moves"].split(" ")
-
-        if move_number <= 0 or move_number > len(moves):
+        move_index = move_number // 2
+        if move_index > len(records):
             return jsonify({"error": "Invalid move number"}), 400
 
-        # Recalculate the board position right before the requested move.
-        board = chess.Board(puzzle["FEN"])
-        for uci_move in moves[:move_number - 1]:
-            board.push(chess.Move.from_uci(uci_move))
-
-        uci_move = moves[move_number - 1]
-        move = board.san(chess.Move.from_uci(uci_move))  # Convert to algebraic notation
-        fen = board.fen()
-        player = "white" if board.turn == chess.WHITE else "black"
-
-        hint = generate_hint_with_openrouter(fen, move, player)
-
-        return jsonify({"hint": hint}), 200
-
-    except Exception as e:
+        result = generate_move(records[move_index - 1], load_examples(), openrouter_client())
+        tiers = result["tiers"]
+        return jsonify({"hint": tiers[1], "tiers": tiers, "source": result["source"]})
+    except Exception:
+        app.logger.exception("Could not generate a hint for puzzle %s, ply %d", puzzle_id, move_number)
         return jsonify({"error": "Something went wrong"}), 500
+
 
 # -------- TEACHER PROFILE --------
 
@@ -938,6 +985,7 @@ def route_my_classroom():
 # Join a classroom
 @app.route("/classrooms/join", methods=["POST"])
 @require_auth
+@require_account("join a class")
 def route_join_classroom():
     data = request.get_json(silent=True)
     join_code = data.get("join_code") if isinstance(data, dict) else None
@@ -1004,6 +1052,7 @@ def route_get_students_with_ordering(classroom_id, sorting_method:str):
 # -------- SHOP MANAGEMENT --------
 @app.route("/shop/me", methods=["GET"])
 @require_auth
+@require_account("use the shop")
 def get_shop_data_route():
     token = get_bearer_token(request)
     supabase = get_supabase_with_auth(token)
@@ -1030,6 +1079,7 @@ def get_prices():
 
 @app.route("/shop/<item>", methods=["PUT"])
 @require_auth
+@require_account("use the shop")
 def buy_item(item):
     return puzzle_rpc("buy_shop_item", {"item": item})
 

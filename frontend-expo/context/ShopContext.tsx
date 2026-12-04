@@ -13,7 +13,7 @@ interface ShopContextType {
 const ShopContext = createContext<ShopContextType | undefined>(undefined);
 
 export function ShopProvider({ children }: { children: React.ReactNode }) {
-  const { authUserId } = useUser();
+  const { authUserId, isGuest } = useUser();
   const currentUserId = useRef(authUserId);
   currentUserId.current = authUserId;
   const [currency, setCurrency] = useState(0);
@@ -26,7 +26,8 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   }, [authUserId]);
 
   const loadShop = useCallback(async () => {
-    if (!authUserId) return;
+    // A guest has no blitz or shop: nothing to load, and the server would refuse anyway.
+    if (!authUserId || isGuest) return;
     try {
       const data = await getShopData();
       if (currentUserId.current !== authUserId) return;
@@ -35,15 +36,17 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.log('Error loading shop:', error);
     }
-  }, [authUserId]);
+  }, [authUserId, isGuest]);
 
-  const loadPrices = useCallback(async () => {
-    try {
-      const data = await getShopPrices();
-      setThemePrices(data);
-    } catch (error) {
+  // Prices are the same for every player and rarely change, so fetch them once, not on every
+  // tab visit. A failed fetch is retried on the next call.
+  const pricesRequest = useRef<Promise<void> | null>(null);
+  const loadPrices = useCallback(() => {
+    pricesRequest.current ??= getShopPrices().then(setThemePrices, error => {
+      pricesRequest.current = null;
       console.log('Error loading prices:', error);
-    }
+    });
+    return pricesRequest.current;
   }, []);
 
   return (

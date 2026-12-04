@@ -1,9 +1,8 @@
 import { Platform, StyleSheet } from "react-native";
-import { useTheme } from "./ThemeContext";
-import { Themes, ArtThemes } from '@/constants/Themes';
+import type { Theme } from '@/constants/Themes';
 
 export default function GlobalStyle(
-    theme: (typeof Themes)[keyof typeof Themes] | (typeof ArtThemes)[keyof typeof ArtThemes],
+    theme: Theme,
     isTablet: boolean,
 ) {
     

@@ -2,7 +2,9 @@ import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import { ratingFor, ThemeRatings } from '@/api/Ratings';
-import { darken, desaturate, PUZZLE_THEMES, PUZZLE_THEME_TEXT_COLOR } from '@/constants/PuzzleThemes';
+import { COMING_SOON_COLOR, desaturate, PUZZLE_THEMES, PUZZLE_THEME_TEXT_COLOR } from '@/constants/PuzzleThemes';
+import { WHITE } from '@/constants/Colors';
+import ChunkyButton from '@/components/ui/ChunkyButton';
 
 type Props = {
   ratings: ThemeRatings | null;
@@ -15,17 +17,14 @@ type Props = {
 
 /** How far a locked row's color moves toward gray: soft, but each theme keeps its own tint. */
 export const LOCKED_DESATURATION = 0.6;
-const COMING_SOON_COLOR = '#B8B8C8';
 
-// Display only: puzzles come from the Rated Puzzles board above, not from these rows.
+/**
+ * Rows are chunky buttons because each will open its theme's page. That page isn't built yet, so
+ * a press does nothing for now: wire it up here once it exists.
+ */
+export const openThemePage = (_themeKey: string) => {};
+
 export default function ThemeRatingsList({ ratings, isTablet, unlockedThemes, updating = false }: Props) {
-  const rowStyle = {
-    minHeight: isTablet ? 136 : 104,
-    borderRadius: isTablet ? 36 : 28,
-    paddingHorizontal: isTablet ? 32 : 24,
-    paddingVertical: isTablet ? 24 : 18,
-    borderBottomWidth: isTablet ? 8 : 6,
-  };
   const titleStyle = { fontSize: isTablet ? 32 : 26, lineHeight: isTablet ? 40 : 32 };
   const pillStyle = {
     paddingHorizontal: isTablet ? 18 : 14,
@@ -42,11 +41,12 @@ export default function ThemeRatingsList({ ratings, isTablet, unlockedThemes, up
         const rating = ratingFor(ratings, puzzle.key);
         const color = locked ? desaturate(puzzle.color, LOCKED_DESATURATION) : puzzle.color;
         return (
-          <View key={puzzle.key} accessible testID={`theme-rating-${puzzle.key}`}
+          <ChunkyButton key={puzzle.key} size="lg" align="left" color={color} testID={`theme-rating-${puzzle.key}`}
+            onPress={() => openThemePage(puzzle.key)}
             accessibilityLabel={locked ? `${puzzle.title}, locked`
               : updating ? `${puzzle.title}, rating updating`
-              : `${puzzle.title}, ${rating === null ? 'rating unavailable' : `rating ${rating}`}`}
-            style={[styles.row, rowStyle, { backgroundColor: color, borderBottomColor: darken(color, 0.22) }]}>
+              : `${puzzle.title}, ${rating === null ? 'rating unavailable' : `rating ${rating}`}`}>
+            <View style={styles.row}>
             <Text style={[styles.title, titleStyle, { color: PUZZLE_THEME_TEXT_COLOR }]}>{puzzle.title}</Text>
             {locked ? (
               <FontAwesome6 name="lock" iconStyle="solid" size={iconSize + 4} color={PUZZLE_THEME_TEXT_COLOR} />
@@ -64,24 +64,26 @@ export default function ThemeRatingsList({ ratings, isTablet, unlockedThemes, up
                 )}
               </View>
             )}
-          </View>
+            </View>
+          </ChunkyButton>
         );
       })}
-      <View accessible accessibilityLabel="Coming Soon, locked"
-        style={[styles.row, rowStyle, styles.comingSoon,
-          { backgroundColor: COMING_SOON_COLOR, borderBottomColor: darken(COMING_SOON_COLOR, 0.22) }]}>
-        <Text style={[styles.title, titleStyle, { color: PUZZLE_THEME_TEXT_COLOR }]}>Coming Soon</Text>
-        <FontAwesome6 name="lock" iconStyle="solid" size={iconSize + 4} color={PUZZLE_THEME_TEXT_COLOR} />
-      </View>
+      <ChunkyButton size="lg" align="left" color={COMING_SOON_COLOR} accessibilityLabel="Coming Soon, locked"
+        onPress={() => openThemePage('coming-soon')} style={styles.comingSoon}>
+        <View style={styles.row}>
+          <Text style={[styles.title, titleStyle, { color: PUZZLE_THEME_TEXT_COLOR }]}>Coming Soon</Text>
+          <FontAwesome6 name="lock" iconStyle="solid" size={iconSize + 4} color={PUZZLE_THEME_TEXT_COLOR} />
+        </View>
+      </ChunkyButton>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   list: { width: '100%' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 16 },
   title: { flex: 1, fontFamily: 'Nunito', fontWeight: '900' },
-  pill: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, backgroundColor: '#FFFFFF' },
+  pill: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, backgroundColor: WHITE },
   ratingText: { fontFamily: 'Nunito', fontWeight: '900', fontVariant: ['tabular-nums'] },
   comingSoon: { opacity: 0.75 },
   spinnerSlot: { alignItems: 'center', justifyContent: 'center' },

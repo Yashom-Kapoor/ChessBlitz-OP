@@ -5,7 +5,7 @@ import DemoPuzzle from '@/app/puzzles/demo_puzzle';
 import { PuzzleBoardProvider, usePuzzleBoard } from '@/context/PuzzleBoardContext';
 import { openRatedBoard } from '@/api/BoardReward';
 import { waitForPendingCompletion } from '@/utils/pendingCompletion';
-import { PUZZLES, fakeBoard, toSupabasePuzzle } from '@/test-utils/puzzleScreen';
+import { PUZZLES, fakeBoard, solvedPrompt, toSupabasePuzzle } from '@/test-utils/puzzleScreen';
 
 // Returning to the board refetches ratings straight away. That refetch has to wait for the save,
 // even while the save is still looking up the signed-in user.
@@ -44,13 +44,13 @@ afterEach(async () => {
 test('the reload started on return to the board waits for the whole save, including the user lookup', async () => {
   let finishLookup!: () => void;
   const supabase = jest.requireMock('@/api/SupabaseClient').supabase;
-  jest.spyOn(supabase.auth, 'getUser').mockImplementation(() => new Promise(resolve => {
-    finishLookup = () => resolve({ data: { user: { id: 'alice' } } });
+  jest.spyOn(supabase.auth, 'getSession').mockImplementation(() => new Promise(resolve => {
+    finishLookup = () => resolve({ data: { session: { access_token: 't', user: { id: 'alice' } } } });
   }));
   let finishPost!: () => void;
   jest.spyOn(jest.requireMock('@/api/PostCompleted'), 'postCompletedPuzzle')
     .mockImplementation(() => new Promise<void>(resolve => { finishPost = resolve; }));
-  // The Puzzles tab regains focus as soon as dismissTo runs and starts its reload then.
+  // The Puzzles tab regains focus as soon as the solved prompt's Exit runs dismissTo, and starts its reload then.
   let reload: { done: boolean } | null = null;
   jest.spyOn(jest.requireMock('expo-router'), 'useRouter')
     .mockReturnValue({ dismissTo: () => { reload = settledFlag(waitForPendingCompletion(60000)); } });
@@ -62,6 +62,7 @@ test('the reload started on return to the board waits for the whole save, includ
     await act(async () => { fakeBoard.userMove(moves[i]); });
     await wait();
   }
+  await act(async () => { solvedPrompt.props.onExit(); });
 
   expect(reload).not.toBeNull();
   expect(reload!.done).toBe(false);

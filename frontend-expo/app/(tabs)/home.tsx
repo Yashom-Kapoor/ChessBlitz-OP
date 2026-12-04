@@ -1,16 +1,23 @@
-import { ScrollView } from 'react-native';
-import PageHeading from '@/components/PageHeading';
-import { useTheme } from '@/context/ThemeContext';
-import { useIsTablet } from '@/hooks/useIsTablet';
+import { View } from 'react-native';
+import TabPage from '@/components/TabPage';
+import GoalCard from '@/components/home/GoalCard';
+import LeaderboardCard from '@/components/home/LeaderboardCard';
+import ShortcutTiles from '@/components/home/ShortcutTiles';
+import { useHomeLayout } from '@/components/home/layout';
+import { useLeaderboardPreview } from '@/hooks/useLeaderboardPreview';
 
-/** Home tab. Just the heading for now; content is coming later. */
 export default function HomeScreen() {
-  const { theme } = useTheme();
-  const isTablet = useIsTablet();
-  return (
-    <ScrollView testID="home-screen" style={{ flex: 1, backgroundColor: theme.background }}
-      contentContainerStyle={{ paddingTop: isTablet ? 40 : 24, paddingHorizontal: isTablet ? 36 : 20 }}>
-      <PageHeading tab="home" />
-    </ScrollView>
-  );
+    const leaderboard = useLeaderboardPreview();
+    const { content, spacing } = useHomeLayout();
+
+    // Home sizes its own cards from the screen width, so it skips the page's standard width.
+    return (
+        <TabPage tab="home" fullBleed>
+            <View style={[content, { gap: spacing }]}>
+                <GoalCard />
+                <ShortcutTiles />
+                <LeaderboardCard {...leaderboard} />
+            </View>
+        </TabPage>
+    );
 }

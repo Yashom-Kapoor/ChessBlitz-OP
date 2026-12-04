@@ -2,8 +2,9 @@ import GlassBlurView from '@/components/GlassBlurView';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import GlobalStyle from '@/context/GlobalStyle';
 import { useTheme } from '@/context/ThemeContext';
-import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { modeColors, RETRY_BUTTON, SHADOW } from '@/constants/Colors';
+import ChunkyButton from '@/components/ui/ChunkyButton';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 interface WrongMovePromptProps {
@@ -15,7 +16,8 @@ interface WrongMovePromptProps {
 export default function WrongMovePrompt({ visible, onTryAgain, isTablet }: WrongMovePromptProps) {
     const { theme } = useTheme();
     const textStyles = GlobalStyle(theme, isTablet);
-    const accentColor = theme.dark ? '#FF9292' : '#A82D39';
+    const colors = modeColors(theme);
+    const accentColor = colors.danger;
     const radius = isTablet ? 30 : 20;
 
     if (!visible) {
@@ -33,7 +35,7 @@ export default function WrongMovePrompt({ visible, onTryAgain, isTablet }: Wrong
             style={[
                 styles.container,
                 {
-                    borderColor: theme.dark ? '#FF85854D' : '#B9384438',
+                    borderColor: colors.dangerBorder,
                     borderRadius: radius,
                     bottom: isTablet ? 24 : 12,
                     left: isTablet ? 24 : 12,
@@ -49,13 +51,13 @@ export default function WrongMovePrompt({ visible, onTryAgain, isTablet }: Wrong
                 borderRadius={radius}
             />
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
-                backgroundColor: theme.dark ? '#A52F4026' : '#FF777714',
+                backgroundColor: colors.dangerWash,
                 borderRadius: radius,
             }]} />
 
             <View style={styles.feedbackRow}>
                 <View style={[styles.alertMark, {
-                    backgroundColor: theme.dark ? '#FF92921F' : '#B9384414',
+                    backgroundColor: colors.dangerMark,
                     width: isTablet ? 50 : 40,
                     height: isTablet ? 50 : 40,
                     borderRadius: isTablet ? 25 : 20,
@@ -70,28 +72,15 @@ export default function WrongMovePrompt({ visible, onTryAgain, isTablet }: Wrong
                 </View>
             </View>
 
-            <TouchableOpacity
+            <ChunkyButton
                 accessibilityHint="Undoes the incorrect move so you can try again"
                 accessibilityLabel="Try again"
-                accessibilityRole="button"
                 onPress={onTryAgain}
-                style={[styles.retryButton, { borderRadius: radius }]}
-            >
-                <LinearGradient
-                    pointerEvents="none"
-                    colors={['#FF8585', '#F55C68']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={[styles.buttonFace, {
-                        borderRadius: radius - 2,
-                        minHeight: isTablet ? 62 : 50,
-                        paddingHorizontal: isTablet ? 24 : 16,
-                    }]}
-                >
-                    <MaterialIcons name="undo" size={isTablet ? 26 : 22} color="#32151D" />
-                    <Text style={[textStyles.h4, styles.buttonLabel]}>Try Again</Text>
-                </LinearGradient>
-            </TouchableOpacity>
+                color={RETRY_BUTTON.face}
+                textColor={RETRY_BUTTON.label}
+                title="Try Again"
+                icon={<MaterialIcons name="undo" size={isTablet ? 26 : 22} color={RETRY_BUTTON.label} />}
+            />
         </Animated.View>
     );
 }
@@ -99,7 +88,7 @@ export default function WrongMovePrompt({ visible, onTryAgain, isTablet }: Wrong
 const styles = StyleSheet.create({
     container: {
         borderWidth: 1,
-        boxShadow: '0 8px 24px #00000045',
+        boxShadow: `0 8px 24px ${SHADOW}45`,
         gap: 16,
         position: 'absolute',
         zIndex: 50,
@@ -123,23 +112,5 @@ const styles = StyleSheet.create({
     },
     description: {
         marginTop: 3,
-    },
-    retryButton: {
-        backgroundColor: '#C43F50',
-        borderBottomColor: '#C43F50',
-        borderBottomWidth: 6,
-    },
-    buttonFace: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexDirection: 'row',
-        gap: 10,
-        paddingVertical: 12,
-        borderWidth: 1,
-        borderColor: '#FFFFFF40',
-    },
-    buttonLabel: {
-        color: '#32151D',
-        fontWeight: '900',
     },
 });

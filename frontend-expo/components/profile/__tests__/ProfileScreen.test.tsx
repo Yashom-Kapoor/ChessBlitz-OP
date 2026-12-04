@@ -16,12 +16,14 @@ jest.mock('@/context/UserContext', () => ({ useUser: () => ({
 }) }));
 jest.mock('@/context/ThemeContext', () => ({ useTheme: () => ({ theme: { primaryText: '#111111', primaryButton: '#eeeeee', buttonShadow: '#444444' } }) }));
 jest.mock('@/context/GlobalStyle', () => ({ __esModule: true, default: () => ({}) }));
-jest.mock('@/context/Backgrounds', () => ({ BackgroundContext: ({ children }: any) => children }));
+jest.mock('@/components/ThemeBackground', () => ({ __esModule: true, default: ({ children }: any) => children, themeBackground: () => undefined }));
 jest.mock('@/components/GlassBlurView', () => () => null);
 jest.mock('@/components/Avatar', () => () => null);
 jest.mock('@/components/profile/ClassroomMembership', () => () => null);
 jest.mock('@/utils/profilePhoto', () => ({ chooseProfilePhoto: jest.fn() }));
 jest.mock('expo-router', () => ({ useRouter: () => ({}), useGlobalSearchParams: () => ({}), useFocusEffect: jest.fn() }));
+// Rendered outside a navigator: stand in for the stack header's height.
+jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 64 }));
 let root: ReactTestRenderer;
 const button = () => root.root.findAllByType(TouchableOpacity).find(b => b.props.accessibilityLabel === 'Log out')!;
 beforeEach(async () => {
@@ -58,7 +60,7 @@ test('signs out this device once and shows progress during the request', async (
   expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
   expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
   expect(button().props.disabled).toBe(true);
-  expect(button().findByType(Text).props.children).toBe('Logging out…');
+  expect(button().findByType(Text).props.children).toBe('Signing out…');
   await act(async () => { finish({ error: null }); });
   expect(Alert.alert).not.toHaveBeenCalled();
 });

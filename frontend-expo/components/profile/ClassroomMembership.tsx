@@ -5,6 +5,8 @@ import { Classroom, enrollInClassroom, getMyClassroom, unenrollFromClassroom } f
 import { useUser } from '@/context/UserContext';
 import { useTheme } from '@/context/ThemeContext';
 import GlobalStyle from '@/context/GlobalStyle';
+import ChunkyButton from '@/components/ui/ChunkyButton';
+import { DANGER_BUTTON } from '@/constants/Colors';
 
 export default function ClassroomMembership({ isTablet, refreshKey }: { isTablet: boolean; refreshKey: number }) {
   const { authUserId } = useUser();
@@ -76,7 +78,6 @@ export default function ClassroomMembership({ isTablet, refreshKey }: { isTablet
 
   return (
     <View style={styles.container}>
-      <Text style={[textStyles.h4, { color: theme.primaryText }]}>Enroll/Unenroll</Text>
       {loading ? <ActivityIndicator accessibilityLabel="Loading classroom" color={theme.primaryText} /> :
         classroom === undefined ? (
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Retry loading classroom" onPress={load}>
@@ -87,11 +88,8 @@ export default function ClassroomMembership({ isTablet, refreshKey }: { isTablet
             <Text style={[textStyles.h6, { color: theme.primaryText }]}>Your classroom</Text>
             <View style={styles.row}>
               <Text style={[textStyles.h5, styles.name, { color: theme.primaryText }]}>{classroom.name}</Text>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Unenroll from classroom"
-                accessibilityState={{ disabled, busy }} disabled={disabled} onPress={confirmLeave}
-                style={[styles.button, { opacity: disabled ? 0.5 : 1 }]}>
-                <Text style={[textStyles.b, { color: theme.primaryText }]}>{busy ? 'Leaving…' : 'Unenroll'}</Text>
-              </TouchableOpacity>
+              <ChunkyButton size="sm" color={DANGER_BUTTON} accessibilityLabel="Unenroll from classroom"
+                disabled={disabled} onPress={confirmLeave} title={busy ? 'Leaving…' : 'Unenroll'} />
             </View>
           </>
         ) : (
@@ -102,12 +100,8 @@ export default function ClassroomMembership({ isTablet, refreshKey }: { isTablet
               editable={!disabled} placeholderTextColor={`${theme.primaryText}80`}
               style={[textStyles.h5, styles.input, { color: theme.primaryText, borderColor: theme.buttonShadow }]}
               returnKeyType="done" onSubmitEditing={() => { if (canEnroll) void update(false); }} />
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Enroll in classroom"
-              accessibilityState={{ disabled: !canEnroll, busy }} disabled={!canEnroll}
-              onPress={() => { void update(false); }}
-              style={[styles.button, { backgroundColor: theme.primaryText, opacity: canEnroll ? 1 : 0.5 }]}>
-              <Text style={[textStyles.b, { color: theme.primaryButton }]}>{busy ? 'Enrolling…' : 'Enroll'}</Text>
-            </TouchableOpacity>
+            <ChunkyButton size="sm" accessibilityLabel="Enroll in classroom" disabled={!canEnroll}
+              onPress={() => { void update(false); }} title={busy ? 'Enrolling…' : 'Enroll'} />
           </>
         )}
       {!!error && <Text accessibilityRole="alert" style={[textStyles.h6, { color: theme.primaryText }]}>{error}</Text>}
@@ -120,5 +114,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { flex: 1 },
   input: { borderWidth: 1, borderRadius: 10, padding: 12 },
-  button: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,20 +1,16 @@
-import { useEffect, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import IpadPagesBar from '@/components/IpadPagesBar';
-import NativePagesBar from '@/components/NativePagesBar';
 import TopBar from '@/components/TopBar';
-import { useFocusEffect, usePathname } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useUser } from '@/context/UserContext';
 import { useShop } from '@/context/ShopContext';
-import { useIsTablet } from '@/hooks/useIsTablet';
 import { isCompletionPending, waitForPendingCompletion } from '@/utils/pendingCompletion';
 
 // Fallbacks and redirects inside the tabs land on Home.
 export const unstable_settings = { initialRouteName: 'home' };
 
 export default function TabLayout() {
-  const isTablet = useIsTablet();
-  const pathname = usePathname();
   const { loadUser } = useUser();
   const { loadShop, loadPrices } = useShop();
 
@@ -24,9 +20,14 @@ export default function TabLayout() {
     useCallback(() => {
       let active = true;
       // A just-solved puzzle may still be saving: show spinners, not the old blitz and elo, until it's in.
+      // The save hands back the new Elo (UserContext applies it), so the spinners stop when it
+      // finishes and the profile and shop refresh in the background.
       if (isCompletionPending()) setStatsUpdating(true);
       void waitForPendingCompletion()
-        .then(() => Promise.all([loadUser(), loadShop()]))
+        .then(() => {
+          if (active) setStatsUpdating(false);
+          return Promise.all([loadUser(), loadShop()]);
+        })
         .catch(() => undefined)
         .finally(() => { if (active) setStatsUpdating(false); });
       loadPrices();
@@ -36,8 +37,8 @@ export default function TabLayout() {
 
   return (
     <View style={{ flex: 1 }}>
-      {pathname !== '/classroom' && <TopBar updating={statsUpdating} />}
-      {isTablet ? <IpadPagesBar /> : <NativePagesBar />}
+      <TopBar updating={statsUpdating} />
+      <IpadPagesBar />
     </View>
   );
 }

@@ -2,7 +2,9 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import { getCurrentUser } from '@/api/User';
 import { uploadAvatar } from '@/api/Avatars';
 import { updateLeaderboardName } from '@/api/LeaderboardName';
-import { supabase } from '@/api/SupabaseClient';
+import { readStoredUserId, supabase } from '@/api/SupabaseClient';
+import { onCompletionSaved } from '@/utils/pendingCompletion';
+import { clearGuestData, readGuestProgress } from '@/utils/guestProgress';
 
 interface UserData {
   userId: string;
@@ -18,6 +20,10 @@ interface UserData {
 interface UserContextType {
   authUserId: string | null;
   authReady: boolean;
+  /** Signed in from the session saved on this device, but it couldn't be refreshed: no network. */
+  authOffline: boolean;
+  /** Playing without an account: progress stays on this device, and blitz, the shop and classes are locked. */
+  isGuest: boolean;
   userData: UserData;
   loadUser: () => Promise<void>;
   updateUserData: (updates: Partial<UserData>) => void;
@@ -26,6 +32,9 @@ interface UserContextType {
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
+
+/** Shown for a player who chose "Continue without an account". */
+export const GUEST_NAME = 'Guest';
 
 const emptyUser: UserData = {
     userId: '',
@@ -39,10 +48,13 @@ const emptyUser: UserData = {
 };
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
-  const [authState, setAuthState] = useState<{ userId: string | null; ready: boolean }>({ userId: null, ready: false });
+  const [authState, setAuthState] = useState<{ userId: string | null; ready: boolean; offline: boolean; guest: boolean }>(
+    { userId: null, ready: false, offline: false, guest: false });
   const [userData, setUserData] = useState<UserData>(emptyUser);
   const requestVersion = useRef(0);
   const currentUserId = useRef<string | null>(null);
+  // An anonymous Supabase session ("Continue without an account"): it has no Users row to load.
+  const isGuest = useRef(false);
 
   const formatFullDate = (timestamp: string) => {
     return new Date(timestamp).toLocaleDateString('en-US', {
@@ -54,6 +66,19 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const loadUser = useCallback(async () => {
     const version = ++requestVersion.current;
+    if (isGuest.current) {
+      // A guest has no profile on the server; their rating and count are kept on this device.
+      const guestId = currentUserId.current;
+      if (!guestId) return;
+      const progress = await readGuestProgress(guestId);
+      if (version !== requestVersion.current) return;
+      setUserData(previous => previous.userId !== guestId ? previous : {
+        ...previous,
+        overallRating: String(progress.rating),
+        totalPuzzlesSolved: String(progress.puzzlesCompleted),
+      });
+      return;
+    }
     try {
       const data = await getCurrentUser();
       if (version !== requestVersion.current) return;
@@ -75,16 +100,56 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let pendingLoad: ReturnType<typeof setTimeout> | undefined;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      const id = session?.user.id ?? null;
-      if (currentUserId.current === id && event !== 'INITIAL_SESSION') return;
-      currentUserId.current = id;
-      setAuthState({ userId: id, ready: true });
-      requestVersion.current += 1;
-      setUserData(emptyUser);
+    let offline = false;
+    // Bumped on every auth event, so a slow storage read can't overrule a newer event.
+    let authEvent = 0;
+    const scheduleLoad = () => {
       clearTimeout(pendingLoad);
       // Leave the auth callback before making further Supabase requests.
-      if (id) pendingLoad = setTimeout(() => { void loadUser(); }, 0);
+      pendingLoad = setTimeout(() => { void loadUser(); }, 0);
+    };
+    const show = (id: string | null, isOffline: boolean, guest = false) => {
+      // A guest who signs out, signs up or signs in leaves their device-only progress behind for good
+      // (an anonymous account can't be signed back into), so delete it rather than orphan it.
+      const previousId = currentUserId.current;
+      if (isGuest.current && previousId && previousId !== id) void clearGuestData(previousId);
+      currentUserId.current = id;
+      isGuest.current = guest;
+      offline = isOffline;
+      setAuthState({ userId: id, ready: true, offline: isOffline, guest });
+      requestVersion.current += 1;
+      setUserData(guest && id ? { ...emptyUser, userId: id, name: GUEST_NAME } : emptyUser);
+      clearTimeout(pendingLoad);
+      if (id && !isOffline) scheduleLoad();
+    };
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const thisEvent = ++authEvent;
+      const id = session?.user.id ?? null;
+      const guest = session?.user.is_anonymous === true;
+      if (event === 'INITIAL_SESSION' && !id) {
+        // Offline with an expired access token, supabase-js reports no session but keeps the saved
+        // one to refresh later. Stay signed in as that player instead of signing them out.
+        void readStoredUserId().then(stored => {
+          if (thisEvent === authEvent) show(stored, stored !== null);
+        }, () => {
+          if (thisEvent === authEvent) show(null, false);
+        });
+        return;
+      }
+      if (currentUserId.current === id && event !== 'INITIAL_SESSION') {
+        // Back online: the saved session refreshed for the same player.
+        if (offline && id) {
+          if (guest) {
+            show(id, false, true);
+            return;
+          }
+          offline = false;
+          setAuthState({ userId: id, ready: true, offline: false, guest: false });
+          scheduleLoad();
+        }
+        return;
+      }
+      show(id, false, guest);
     });
     return () => {
       subscription.unsubscribe();
@@ -92,6 +157,18 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       requestVersion.current += 1;
     };
   }, [loadUser]);
+
+  // A saved puzzle returns the new rating and count, so show them without reloading the profile.
+  useEffect(() => onCompletionSaved(saved => {
+    if (currentUserId.current !== saved.userId) return;
+    if (saved.rating === undefined && saved.puzzlesCompleted === undefined) return;
+    requestVersion.current += 1;
+    setUserData(previous => previous.userId !== saved.userId ? previous : {
+      ...previous,
+      ...(saved.rating !== undefined ? { overallRating: String(saved.rating) } : {}),
+      ...(saved.puzzlesCompleted !== undefined ? { totalPuzzlesSolved: String(saved.puzzlesCompleted) } : {}),
+    });
+  }), []);
 
   const updateUserData = useCallback((updates: Partial<UserData>) => {
     requestVersion.current += 1;
@@ -113,7 +190,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <UserContext.Provider value={{ authUserId: authState.userId, authReady: authState.ready, userData, loadUser, updateUserData, saveAvatar, saveLeaderboardName }}>
+    <UserContext.Provider value={{ authUserId: authState.userId, authReady: authState.ready, authOffline: authState.offline, isGuest: authState.guest, userData, loadUser, updateUserData, saveAvatar, saveLeaderboardName }}>
       {children}
     </UserContext.Provider>
   );
