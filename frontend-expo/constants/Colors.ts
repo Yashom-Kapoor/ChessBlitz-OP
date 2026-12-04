@@ -22,6 +22,20 @@ export const BOARD = { white: '#ebecd0', black: '#739552' } as const;
 export const RATED_BOARD_COLOR = '#4C6EF5';
 /** The Rated Puzzles board's pieces: two close tints of the palette red, laid out as a checkerboard. */
 export const RATED_BOARD_PIECES = ['#F25555', '#F46B6B'] as const;
+
+/** The reward wheel. `ink` is the label colour on a light wedge; the hub stays dark in every theme. */
+export const WHEEL_INK = '#2B2D3A';
+export const WHEEL_HUB = '#1E2030';
+export const WHEEL_SLICES = [
+  { color: '#5ED1F2', ink: false },
+  { color: '#F25555', ink: false },
+  { color: '#FFA43A', ink: false },
+  { color: '#5DD141', ink: false },
+  { color: '#4C6EF5', ink: false },
+  { color: '#FAEE7C', ink: true },
+  { color: '#5ED1F2', ink: false },
+  { color: '#F25555', ink: false },
+] as const;
 /** A theme board whose puzzles are all solved. */
 export const SUCCESS = '#217A45';
 

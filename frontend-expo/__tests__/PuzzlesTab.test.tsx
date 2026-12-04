@@ -203,11 +203,13 @@ test('the real wheel waits for the ninth saved solve and continues with its save
   await act(async () => {
     board.confirmCompletion({ ...active, completedIds: ids, prize: { kind: 'blitz', amount: 500 } });
   });
+  expect(texts()).not.toContain('500 Blitz');
+  await act(async () => { await button('SPIN')!.props.onPress(); });
   expect(texts()).toContain('500 Blitz');
   expect(texts()).toContain('Added to your balance.');
   expect(claimBoardReward).not.toHaveBeenCalled();
   (advanceRatedBoard as jest.Mock).mockResolvedValue({ ...active, id: 'next', completedIds: [] });
-  await act(async () => { await button('Start next board')!.props.onPress(); });
+  await act(async () => { await button('Collect')!.props.onPress(); });
   expect(advanceRatedBoard).toHaveBeenCalledWith('earned', undefined, null);
   expect(board.board?.id).toBe('next');
 });
@@ -217,20 +219,22 @@ test('a saved focus spin asks for a tactic and lets the player retry a sparse ch
     puzzleIds: [], prize: { kind: 'theme_focus' }, focusRequired: true, boostsRemaining: 0 };
   (openRatedBoard as jest.Mock).mockResolvedValue(receipt);
   await act(async () => { root = create(tab()); });
+  expect(texts()).not.toContain('Theme Focus');
+  await act(async () => { await button('SPIN')!.props.onPress(); });
   expect(texts()).toContain('Theme Focus');
-  expect(button('Start next board')?.props.disabled).toBe(true);
+  expect(button('Collect')?.props.disabled).toBe(true);
   const select = (title: string) => root.root.findAllByType(TouchableOpacity).find(node =>
     node.props.accessibilityRole === 'radio' && node.findByType(Text).props.children === title)!;
   await act(async () => { select('Pin').props.onPress(); });
   (advanceRatedBoard as jest.Mock).mockRejectedValueOnce(new Error('Too few matching puzzles.'));
-  await act(async () => { await button('Start next board')!.props.onPress(); });
+  await act(async () => { await button('Collect')!.props.onPress(); });
   expect(texts()).toContain('Too few matching puzzles.');
   await act(async () => { select('Fork').props.onPress(); });
   (advanceRatedBoard as jest.Mock).mockResolvedValue({
     ...receipt, id: 'fork-board', prize: null, themes: ['fork'], completedIds: [],
     puzzleIds: Array.from({ length: 9 }, (_, i) => `fork-${i}`),
   });
-  await act(async () => { await button('Start next board')!.props.onPress(); });
+  await act(async () => { await button('Collect')!.props.onPress(); });
   expect(advanceRatedBoard).toHaveBeenLastCalledWith('focus', 'fork', null);
   expect(root.root.findByType(ThemePuzzleGrid).props.title).toBe('Fork');
 });
@@ -240,6 +244,8 @@ test('a development preview can spin again and exit without affecting the accoun
   const originalBoard = board.board;
   await act(async () => { button('Preview reward wheel')!.props.onPress(); });
   expect(texts()).toContain('Practice spin');
+  expect(texts()).not.toContain('Sample reward');
+  await act(async () => { await button('SPIN')!.props.onPress(); });
   expect(texts()).toContain('Sample reward');
   await act(async () => { await button('Spin again')!.props.onPress(); });
   await act(async () => { button('Back to puzzles')!.props.onPress(); });
