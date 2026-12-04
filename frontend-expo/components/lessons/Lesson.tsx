@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import GlobalStyle from '@/context/GlobalStyle';
 import GlassBlurView from '../GlassBlurView';
 import { useIsTablet } from '@/hooks/useIsTablet';
+import { SHADOW } from '@/constants/Colors';
 
 interface LessonProps {
     name: string;
@@ -44,7 +45,7 @@ export default function Lesson({ name, description, id, icon, offset, available,
             flexDirection: 'row',
             alignItems: 'center',
             gap: 16,
-            shadowColor: '#000',
+            shadowColor: SHADOW,
             shadowOpacity: 0.1,
             shadowRadius: 4,
         },

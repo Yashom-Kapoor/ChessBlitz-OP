@@ -1,6 +1,6 @@
 import GlassBlurView from "@/components/GlassBlurView";
 import { lessonFiles, puzzleThemeForSlug } from "@/components/lessons/Lessons";
-import { BackgroundContext } from "@/context/Backgrounds";
+import ThemeBackground from '@/components/ThemeBackground';
 import GlobalStyle from "@/context/GlobalStyle";
 import { useTheme } from "@/context/ThemeContext";
 import { lessonStepCount, parseLessonMarkdown } from "@/utils/parseLessonMarkdown";
@@ -117,14 +117,14 @@ export default function Lesson() {
     if (loadState === 'loading') {
         return (
             <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.background }}>
-                <BackgroundContext theme={theme}>
+                <ThemeBackground>
                     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
                         <ActivityIndicator size="large" color={theme.primaryText} />
                         <Text style={{ ...styles.p, color: theme.primaryText, marginTop: 12 }}>
                             Loading lesson…
                         </Text>
                     </View>
-                </BackgroundContext>
+                </ThemeBackground>
             </GestureHandlerRootView>
         );
     }
@@ -132,7 +132,7 @@ export default function Lesson() {
     if (loadState === 'error' || stepCount < 1) {
         return (
             <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.background }}>
-                <BackgroundContext theme={theme}>
+                <ThemeBackground>
                     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
                         <Text style={{ ...styles.h3, color: theme.titleText, textAlign: 'center' }}>
                             {errorMessage || 'This lesson has no content.'}
@@ -144,7 +144,7 @@ export default function Lesson() {
                             </Text>
                         </TouchableOpacity>
                     </View>
-                </BackgroundContext>
+                </ThemeBackground>
             </GestureHandlerRootView>
         );
     }
@@ -155,7 +155,7 @@ export default function Lesson() {
     if (marker === '***PAGE***') {
         return (
             <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.background }}>
-                <BackgroundContext theme={theme}>
+                <ThemeBackground>
                     <ScrollView contentContainerStyle={{ ...styles.scrollContainer }}>
 
                         <Markdown style={{
@@ -200,7 +200,7 @@ export default function Lesson() {
                             </TouchableOpacity>
                         </View>
                     </ScrollView>
-                </BackgroundContext>
+                </ThemeBackground>
             </GestureHandlerRootView>
         );
     }
@@ -237,7 +237,7 @@ export default function Lesson() {
     // Unknown segment — never blank the screen.
     return (
         <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.background }}>
-            <BackgroundContext theme={theme}>
+            <ThemeBackground>
                 <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
                     <Text style={{ ...styles.h3, color: theme.titleText, textAlign: 'center' }}>
                         Unexpected lesson step.
@@ -249,7 +249,7 @@ export default function Lesson() {
                         </Text>
                     </TouchableOpacity>
                 </View>
-            </BackgroundContext>
+            </ThemeBackground>
         </GestureHandlerRootView>
     );
 }

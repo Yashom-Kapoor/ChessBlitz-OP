@@ -22,7 +22,7 @@ import {
 import { detectMoveFromFEN, getTurnFromFEN } from '@/utils/Notation';
 import { Chess } from 'chess.js';
 import { useTheme } from '@/context/ThemeContext';
-import { BackgroundContext } from '@/context/Backgrounds';
+import ThemeBackground from '@/components/ThemeBackground';
 import PuzzleBar from '@/components/puzzles/PuzzleBar';
 import GlobalStyle from '@/context/GlobalStyle';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -41,6 +41,7 @@ type PuzzleData = {
     moves: string;
     puzzleid: string;
     rating?: number | string;
+    themes?: string | string[];
 };
 
 type MoveNotation = {
@@ -243,22 +244,26 @@ export default function DemoPuzzle() {
 
         const submitCompletion = async () => {
             try {
+                // The stored session is enough here; getUser() would add a network round trip.
                 const {
-                    data: { user },
-                } = await supabase.auth.getUser();
+                    data: { session },
+                } = await supabase.auth.getSession();
+                const userId = session?.user?.id;
 
-                if (!user?.id) {
+                if (!userId) {
                     return;
                 }
 
                 await postCompletedPuzzle({
-                    studentid: user.id,
+                    studentid: userId,
                     puzzleid: String(currentPuzzle.puzzleid),
                     timeElapsed: elapsedTime,
                     hintsUsed,
                     undosUsed,
                     redosUsed,
                     completed: true,
+                    puzzleRating: currentPuzzle.rating,
+                    themes: currentPuzzle.themes,
                 });
             } catch (submitError) {
                 console.error('Failed to submit puzzle completion:', submitError);
@@ -557,7 +562,7 @@ export default function DemoPuzzle() {
         : [hint, ...revealedHints(activeHints)].filter(Boolean).join('\n\n') || 'Need a hint?';
 
     return (
-        <BackgroundContext theme={theme} style={localStyles.container} onLayout={({ nativeEvent }: { nativeEvent: { layout: { width: number; height: number } } }) => setLayoutSize(nativeEvent.layout)}>
+        <ThemeBackground style={localStyles.container} onLayout={({ nativeEvent }: { nativeEvent: { layout: { width: number; height: number } } }) => setLayoutSize(nativeEvent.layout)}>
             <PuzzleDevHUD puzzleId={currentPuzzle?.puzzleid} bestMove={bestMoveLabel} />
 
             <Animated.Image
@@ -632,6 +637,6 @@ export default function DemoPuzzle() {
             </View>
 
             <PuzzleBar raised hintLabel={hintButtonLabel(activeHints)} onHint={handleGetHint} onUndo={handleUndo} onRedo={handleRedo} onReset={resetToStart} available={actionAvailability} isTablet={isTablet} />
-        </BackgroundContext>
+        </ThemeBackground>
     );
 }

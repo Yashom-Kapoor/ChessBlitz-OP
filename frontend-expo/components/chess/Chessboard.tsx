@@ -1,4 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { BOARD } from '@/constants/Colors';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS, useSharedValue } from 'react-native-reanimated';
@@ -52,8 +53,8 @@ export type ChessboardRef = {
 };
 
 const DEFAULT_COLORS: Required<ChessboardColors> = {
-    white: '#ebecd0',
-    black: '#739552',
+    white: BOARD.white,
+    black: BOARD.black,
     lastMoveHighlight: 'rgba(255, 214, 10, 0.42)',
     checkHighlight: 'rgba(230, 50, 50, 0.65)',
     moveDot: 'rgba(0, 0, 0, 0.22)',

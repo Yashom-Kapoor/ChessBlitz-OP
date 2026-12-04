@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -15,6 +15,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import GlassBlurView from '@/components/GlassBlurView';
 import { ScreenStackHeaderBackButtonImage } from 'react-native-screens';
 import { useIsTablet } from '@/hooks/useIsTablet';
+import ConnectionGate from '@/components/ConnectionGate';
+import { modeColors } from '@/constants/Colors';
+import { isDarkColor } from '@/utils/color';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -56,11 +59,11 @@ export default function RootLayout() {
 }
 
 function SessionRoot({ isTablet }: { isTablet: boolean }) {
-  const { authReady, authUserId } = useUser();
+  const { authReady, authUserId, isGuest } = useUser();
   if (!authReady) return null;
   return (
     <ShopProvider>
-      <PuzzleBoardProvider key={authUserId ?? 'signed-out'} userId={authUserId}>
+      <PuzzleBoardProvider key={authUserId ?? 'signed-out'} userId={authUserId} isGuest={isGuest}>
         <ThemedRoot isTablet={isTablet} />
       </PuzzleBoardProvider>
     </ShopProvider>
@@ -73,6 +76,9 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
   const styles = GlobalStyle(theme, isTablet);
   const navigation = useNavigation();
   const router = useRouter();
+  // On the main tabs the status bar sits on the top bar's panel colour, which can be dark in a light theme.
+  const onMainTabs = useSegments()[0] === '(tabs)';
+  const lightStatusBar = onMainTabs ? isDarkColor(theme.panel, theme.dark) : theme.dark;
 
   return (
     <>
@@ -104,7 +110,7 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
           headerBackground: () =>
             <LinearGradient style={{
               ...StyleSheet.absoluteFill
-            }} colors={[theme.dark ? '#00000030' : '#ffffff30', 'transparent']} />
+            }} colors={[modeColors(theme).headerFade, 'transparent']} />
         }}
       >
         <Stack.Screen
@@ -188,7 +194,8 @@ function ThemedRoot({ isTablet }: { isTablet: boolean }) {
         </Stack.Protected>
         <Stack.Screen name="+not-found" />
       </Stack>
-      <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      <StatusBar style={lightStatusBar ? 'light' : 'dark'} />
+      {authUserId !== null && <ConnectionGate />}
     </>
   );
 }

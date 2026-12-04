@@ -44,7 +44,7 @@ async function solve() {
 
 test('only a solved puzzle checks its piece and returns to the Puzzles tab, while completion is still submitted', async () => {
   const supabase = jest.requireMock('@/api/SupabaseClient').supabase;
-  jest.spyOn(supabase.auth, 'getUser').mockResolvedValue({ data: { user: { id: 'alice' } } });
+  jest.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { access_token: 't', user: { id: 'alice' } } } });
   const submit = jest.spyOn(jest.requireMock('@/api/PostCompleted'), 'postCompletedPuzzle');
   await act(async () => { root.update(tree(true)); });
   await wait(600);

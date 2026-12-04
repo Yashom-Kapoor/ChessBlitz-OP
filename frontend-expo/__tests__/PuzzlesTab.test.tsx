@@ -2,7 +2,8 @@
 import React, { act } from 'react';
 import { create, ReactTestRenderer } from 'react-test-renderer';
 import { Pressable, Text, TouchableOpacity, View } from 'react-native';
-import PuzzlesScreen, { RATED_BOARD_COLOR, RATED_PUZZLES_SUBTITLE, RATED_PUZZLES_TITLE } from '@/app/(tabs)/puzzles';
+import PuzzlesScreen, { RATED_PUZZLES_SUBTITLE, RATED_PUZZLES_TITLE } from '@/app/(tabs)/puzzles';
+import { RATED_BOARD_COLOR } from '@/constants/Colors';
 import ThemePuzzleGrid from '@/components/puzzles/ThemePuzzleGrid';
 import ThemeRatingsList, { LOCKED_DESATURATION } from '@/components/puzzles/ThemeRatingsList';
 import { PuzzleBoardProvider, usePuzzleBoard } from '@/context/PuzzleBoardContext';
@@ -27,9 +28,11 @@ jest.mock('@/api/RandomPuzzleSet', () => ({ fetchRandomPuzzleSet: jest.fn() }));
 jest.mock('@/api/BoardReward', () => ({ ...jest.requireActual('@/api/BoardReward'), claimBoardReward: jest.fn() }));
 const mockLoadShop = jest.fn(async () => {});
 jest.mock('@/context/ShopContext', () => ({ useShop: () => ({ loadShop: mockLoadShop }) }));
+let mockGuest = false;
+jest.mock('@/context/UserContext', () => ({ useUser: () => ({ authUserId: 'anon', isGuest: mockGuest }) }));
 jest.mock('@/constants/urls', () => ({ getApiUrl: jest.fn() }));
 jest.mock('@/context/ThemeContext', () => ({ useTheme: () => ({ theme: require('@/constants/Themes').Themes.default }) }));
-jest.mock('@/context/Backgrounds', () => ({ BackgroundContext: ({ children }: any) => children }));
+jest.mock('@/components/ThemeBackground', () => ({ __esModule: true, default: ({ children }: any) => children, themeBackground: () => undefined }));
 jest.mock('@expo/vector-icons/FontAwesome6', () => () => null);
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 34, left: 0, right: 0 }) }));
 jest.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: require('react-native').View }));
@@ -37,7 +40,7 @@ jest.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: requi
 let root: ReactTestRenderer;
 let board: NonNullable<ReturnType<typeof usePuzzleBoard>>;
 function Capture() { board = usePuzzleBoard()!; return null; }
-const tab = () => <PuzzleBoardProvider><Capture /><PuzzlesScreen /></PuzzleBoardProvider>;
+const tab = () => <PuzzleBoardProvider isGuest={mockGuest}><Capture /><PuzzlesScreen /></PuzzleBoardProvider>;
 const button = (label: string) => root.root.findAllByType(TouchableOpacity).find(b => b.props.accessibilityLabel === label);
 const pieces = () => root.root.findAllByType((Pressable as any).type ?? Pressable);
 const texts = () => root.root.findAllByType(Text).map(t => t.props.children);
@@ -48,6 +51,7 @@ beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   mockParams = {};
   mockIsTablet = false;
+  mockGuest = false;
   draw = 0;
   (getMyRatings as jest.Mock).mockResolvedValue({ fork: 1432, pin: 0, backrankmate: 1234 });
   (claimBoardReward as jest.Mock).mockResolvedValue(2000);
@@ -174,4 +178,52 @@ test('an ordinary visit with nothing saving never shows rating spinners', async 
   await act(async () => { root = create(tab()); });
   expect(ratingRow('Fork, rating 1432')).toBeDefined();
   expect(root.root.findAllByProps({ testID: 'theme-rating-fork-updating' })).toHaveLength(0);
+});
+
+test('the save hands back new ratings, so the spinners stop without waiting for the reload', async () => {
+  const { announceCompletionSaved, trackCompletion } = require('@/utils/pendingCompletion');
+  let finishSave!: () => void;
+  trackCompletion(new Promise<void>(resolve => { finishSave = resolve; }));
+  let finishReload!: (ratings: object) => void;
+  (getMyRatings as jest.Mock).mockReturnValue(new Promise(resolve => { finishReload = resolve; }));
+  await act(async () => { root = create(tab()); });
+  expect(ratingRow('Fork, rating updating')).toBeDefined();
+  await act(async () => {
+    announceCompletionSaved({ userId: 'alice', rating: 1216, puzzlesCompleted: 4, themeRatings: { fork: 1450 } });
+    finishSave();
+  });
+  // Shown from the save while the background reload is still out.
+  expect(ratingRow('Fork, rating 1450')).toBeDefined();
+  expect(root.root.findAllByProps({ testID: 'theme-rating-fork-updating' })).toHaveLength(0);
+  expect(getMyRatings).toHaveBeenCalledTimes(1);
+  await act(async () => { finishReload({ fork: 1450, pin: 0, backrankmate: 1234 }); });
+  expect(ratingRow('Fork, rating 1450')).toBeDefined();
+});
+
+describe('as a guest', () => {
+  beforeEach(async () => {
+    mockGuest = true;
+    await require('@react-native-async-storage/async-storage').clear();
+  });
+
+  test('a finished board moves on to the next one without paying blitz', async () => {
+    await act(async () => { root = create(tab()); });
+    const first = board.board!;
+    await act(async () => { first.puzzleIds.forEach(id => board.complete(first.id, id)); });
+    expect(button('Claim 1000 blitz')).toBeUndefined();
+    expect(texts()).toContain('Next board');
+    await act(async () => { button('Next board')!.props.onPress(); });
+    expect(claimBoardReward).not.toHaveBeenCalled();
+    expect(mockLoadShop).not.toHaveBeenCalled();
+    expect(fetchRandomPuzzleSet).toHaveBeenLastCalledWith(DEFAULT_UNLOCKED_THEMES, first.puzzleIds);
+  });
+
+  test('theme ratings come from this device, not the server', async () => {
+    const { recordGuestResult } = require('@/utils/guestProgress');
+    await recordGuestResult('anon', { puzzleRating: 1200, themes: 'fork', completed: true });
+    await act(async () => { root = create(tab()); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(getMyRatings).not.toHaveBeenCalled();
+    expect(ratingRow('Fork, rating 1024')).toBeDefined();
+  });
 });

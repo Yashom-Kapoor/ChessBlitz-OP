@@ -1,6 +1,8 @@
 import React, { useId } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+import { SUCCESS } from '@/constants/Colors';
+import { PUZZLE_BOARD } from '@/constants/PuzzleThemes';
 
 type Props = {
   color: string;
@@ -12,15 +14,17 @@ type Props = {
 
 export default function ThemePuzzleGrid({ color, title, puzzleIds, completedIds, onSelect }: Props) {
   const clipId = `puzzle-${useId().replace(/:/g, '')}`;
+  // Blend the board colour into the frame colour.
   const tint = (amount: number) => {
     const channels = [1, 3, 5].map(offset => Math.round(
-      parseInt(color.slice(offset, offset + 2), 16) * amount + 221 * (1 - amount)
+      parseInt(color.slice(offset, offset + 2), 16) * amount
+      + parseInt(PUZZLE_BOARD.frame.slice(offset, offset + 2), 16) * (1 - amount)
     ));
     return `rgb(${channels.join(',')})`;
   };
   const accent = tint(0.75);
   const soft = tint(0.35);
-  const white = '#FFFFFF';
+  const white = PUZZLE_BOARD.piece;
 
   return (
     <View style={styles.frame}>
@@ -46,7 +50,7 @@ export default function ThemePuzzleGrid({ color, title, puzzleIds, completedIds,
             <Circle cx="250" cy="200" r="20" fill={accent} />
             <Circle cx="100" cy="250" r="20" fill={accent} />
             <Circle cx="200" cy="250" r="20" fill={accent} />
-            <G fill="none" stroke="#DDDDDD" strokeWidth="1.5">
+            <G fill="none" stroke={PUZZLE_BOARD.frame} strokeWidth="1.5">
               <Path d="M100 0V30a20 20 0 0 1 0 40V130a20 20 0 0 1 0 40V230a20 20 0 0 0 0 40V300" />
               <Path d="M200 0V30a20 20 0 0 1 0 40V130a20 20 0 0 0 0 40V230a20 20 0 0 1 0 40V300" />
               <Path d="M0 100H30a20 20 0 0 0 40 0H130a20 20 0 0 0 40 0H230a20 20 0 0 0 40 0H300" />
@@ -79,10 +83,10 @@ export default function ThemePuzzleGrid({ color, title, puzzleIds, completedIds,
 
 const styles = StyleSheet.create({
   frame: { width: '88%', maxWidth: 580, aspectRatio: 1, alignSelf: 'center', padding: 12,
-    borderRadius: 24, backgroundColor: '#DDDDDD' },
+    borderRadius: 24, backgroundColor: PUZZLE_BOARD.frame },
   board: { flex: 1 },
   piece: { position: 'absolute', width: '33.333333%', height: '33.333333%', alignItems: 'center', justifyContent: 'center' },
-  badge: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#44475F', alignItems: 'center', justifyContent: 'center' },
-  completedBadge: { backgroundColor: '#217A45' },
-  pieceLabel: { color: '#FFFFFF', fontFamily: 'Nunito', fontWeight: '900', fontSize: 22 },
+  badge: { width: 36, height: 36, borderRadius: 18, backgroundColor: PUZZLE_BOARD.badge, alignItems: 'center', justifyContent: 'center' },
+  completedBadge: { backgroundColor: SUCCESS },
+  pieceLabel: { color: PUZZLE_BOARD.badgeText, fontFamily: 'Nunito', fontWeight: '900', fontSize: 22 },
 });

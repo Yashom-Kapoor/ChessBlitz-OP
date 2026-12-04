@@ -1,28 +1,42 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { GestureHandlerRootView, Pressable, ScrollView } from "react-native-gesture-handler";
-import { Alert, ImageBackground, StyleSheet, View, Text, TouchableOpacity, useWindowDimensions } from "react-native";
+import { Pressable } from "react-native-gesture-handler";
+import { Alert, ImageBackground, ScrollView, StyleSheet, View, Text, TouchableOpacity, useWindowDimensions } from "react-native";
 import { CheckerPreview } from "@/components/CheckerPreview";
 import { useTheme } from "@/context/ThemeContext";
 import { useShop } from "@/context/ShopContext";
 import { Themes, ArtThemes } from "@/constants/Themes";
-import backgroundImages, { BackgroundContext } from "@/context/Backgrounds";
-import { BlurView } from "expo-blur";
+import { themeBackground } from "@/components/ThemeBackground";
 import { useFocusEffect } from "expo-router";
 import GlobalStyle from "@/context/GlobalStyle";
 import { Ionicons } from "@expo/vector-icons";
 import camelToTitle from "@/utils/CamelToTitle";
 import { buyItem } from "@/api/HandleShop";
 import SelectionRing from "@/components/SelectionRing";
-import PageHeading from "@/components/PageHeading";
+import TabPage from "@/components/TabPage";
 import { glassColorSchemeFor } from "@/utils/Glass";
 import { useIsTablet } from '@/hooks/useIsTablet';
+import { useUser } from '@/context/UserContext';
+import GuestLocked from '@/components/GuestLocked';
 
 
 
 const TILE_RADIUS = 16;
 
-// Main screen component that displays all themes
+// A guest has no blitz to spend: the shop asks them to create an account instead.
 export default function ShopScreen() {
+  const { isGuest } = useUser();
+  if (isGuest) {
+    return (
+      <TabPage tab="shop" contentStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+        <GuestLocked message="Create an account to earn blitz and unlock themes." />
+      </TabPage>
+    );
+  }
+  return <ShopContent />;
+}
+
+// Main screen component that displays all themes
+function ShopContent() {
   const { theme, setTheme } = useTheme();
   const isTablet = useIsTablet();
   const { width: screenWidth } = useWindowDimensions();
@@ -43,13 +57,8 @@ export default function ShopScreen() {
   const { currency, themePrices, boardStatus, loadShop, loadPrices } = useShop();
 
   const localStyles = StyleSheet.create({
-    root: {
-      flex: 1,
-      backgroundColor: theme.background,
-    },
     scrollContent: {
       paddingHorizontal: 12,
-      paddingBottom: 85,
     },
     themeTitle: {
       textAlign: "center",
@@ -63,20 +72,13 @@ export default function ShopScreen() {
       justifyContent: "center",
       paddingHorizontal: 24,
       gap: tileGap,
-      marginTop: isTablet ? 24 : 16,
-    },
-    heading: {
-      paddingTop: isTablet ? 40 : 24,
-      paddingHorizontal: isTablet ? 36 : 20,
     },
     switcherButton: {
       flex: 1,
       paddingVertical: 12,
       borderRadius: 30, // pill shape
       borderWidth: 2,
-      borderColor: "#3A3D4D",
       alignItems: "center",
-      backgroundColor: "#D9D9D9",
     },
     switcherText: {
       textAlign: 'center',
@@ -230,114 +232,108 @@ export default function ShopScreen() {
   }
 
   return (
-    <GestureHandlerRootView style={localStyles.root}>
-      <BackgroundContext theme={theme}>
-        <View style={localStyles.heading}>
-          <PageHeading tab="shop" />
-        </View>
-        <View style={localStyles.switcherContainer}>
-          <Pressable
-            style={[
-              localStyles.switcherButton,
-              { backgroundColor: shopPage === 0 ? theme.secondaryButton : theme.background, borderColor: shopPage === 0 ? theme.secondaryText : theme.primaryText },
+    // The grid sizes its tiles from the screen width, so the page skips its standard width.
+    <TabPage tab="shop" pinned={
+      <View style={localStyles.switcherContainer}>
+        <Pressable
+          style={[
+            localStyles.switcherButton,
+            { backgroundColor: shopPage === 0 ? theme.secondaryButton : theme.background, borderColor: shopPage === 0 ? theme.secondaryText : theme.primaryText },
+          ]}
+          onPress={() => handleShopPageChange(0)}
+        >
+          <Text
+            style={[styles.h5, 
+              localStyles.switcherText,
+              { color: shopPage === 0 ? theme.secondaryText : theme.titleText },
             ]}
-            onPress={() => handleShopPageChange(0)}
           >
-            <Text
-              style={[styles.h5, 
-                localStyles.switcherText,
-                { color: shopPage === 0 ? theme.secondaryText : theme.titleText },
-              ]}
-            >
-              Board Themes
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[
-              localStyles.switcherButton,
-              { backgroundColor: shopPage === 1 ? theme.secondaryButton : theme.background, borderColor: shopPage === 1 ? theme.secondaryText : theme.primaryText },
+            Board Themes
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[
+            localStyles.switcherButton,
+            { backgroundColor: shopPage === 1 ? theme.secondaryButton : theme.background, borderColor: shopPage === 1 ? theme.secondaryText : theme.primaryText },
+          ]}
+          onPress={() => handleShopPageChange(1)}
+        >
+          <Text
+            style={[styles.h5, 
+              localStyles.switcherText,
+              { color: shopPage === 1 ? theme.secondaryText : theme.titleText },
             ]}
-            onPress={() => handleShopPageChange(1)}
           >
-            <Text
-              style={[styles.h5, 
-                localStyles.switcherText,
-                { color: shopPage === 1 ? theme.secondaryText : theme.titleText },
-              ]}
-            >
-              Piece Themes
-            </Text>
-          </Pressable>
-        </View>
+            Piece Themes
+          </Text>
+        </Pressable>
+      </View>
+    } fullBleed scrollRef={scrollViewRef} contentStyle={localStyles.scrollContent}>
+      {shopPage == 0 ? (
+        <View style={localStyles.themeGrid}>
+          {[...Object.values(Themes), ...Object.values(ArtThemes)].map((t, index) => {
+            const isSelected = selectedThemeName === t.name;
+            const isArtTheme = Object.prototype.hasOwnProperty.call(ArtThemes, t.name);
+            const artThemeBackground = themeBackground(t.name);
+            const val = checkPrice(t.name); 
+            const isLocked = val.status !== "unlocked";
+            // An affordable theme shows its price as a buy button instead of a lock
+            const canBuy = val.status === "locked" && currency >= (val.price ?? Infinity);
+            // The pill is filled with the card's own colour, so its outline follows that colour's brightness
+            const pillOutline =
+              glassColorSchemeFor(t.secondaryButton, t) === "dark"
+                ? "rgba(255,255,255,0.9)"
+                : "rgba(0,0,0,0.65)";
 
-        <ScrollView ref={scrollViewRef} contentContainerStyle={localStyles.scrollContent}>
-          {shopPage == 0 ? (
-            <View style={localStyles.themeGrid}>
-              {[...Object.values(Themes), ...Object.values(ArtThemes)].map((t, index) => {
-                const isSelected = selectedThemeName === t.name;
-                const isArtTheme = Object.prototype.hasOwnProperty.call(ArtThemes, t.name);
-                const artThemeBackground = backgroundImages[t.name];
-                const val = checkPrice(t.name); 
-                const isLocked = val.status !== "unlocked";
-                // An affordable theme shows its price as a buy button instead of a lock
-                const canBuy = val.status === "locked" && currency >= (val.price ?? Infinity);
-                // The pill is filled with the card's own colour, so its outline follows that colour's brightness
-                const pillOutline =
-                  glassColorSchemeFor(t.secondaryButton, t) === "dark"
-                    ? "rgba(255,255,255,0.9)"
-                    : "rgba(0,0,0,0.65)";
-
-                return (
-                  <TouchableOpacity
-                    key={index}
-                    style={[localStyles.themeTile,
-                    { backgroundColor: t.secondaryButton, alignItems: 'center', justifyContent: 'center' },
-                    (!isLocked || canBuy) && localStyles.tileWithoutPriceRow]}
-                    onPress={(() => handleSwitchTheme(t.name))}
-                  >
-                    {isArtTheme && artThemeBackground && (
-                      <ImageBackground source={artThemeBackground} style={{...localStyles.artTileBackground, opacity: 0.3}} imageStyle={{ borderRadius: 12 }} />
-                    )}
-                    <Text style={[styles.h4, localStyles.themeTitle, { color: t.secondaryText }]}>
-                    {camelToTitle(t.name)}
+            return (
+              <TouchableOpacity
+                key={index}
+                style={[localStyles.themeTile,
+                { backgroundColor: t.secondaryButton, alignItems: 'center', justifyContent: 'center' },
+                (!isLocked || canBuy) && localStyles.tileWithoutPriceRow]}
+                onPress={(() => handleSwitchTheme(t.name))}
+              >
+                {isArtTheme && artThemeBackground && (
+                  <ImageBackground source={artThemeBackground} style={{...localStyles.artTileBackground, opacity: 0.3}} imageStyle={{ borderRadius: 12 }} />
+                )}
+                <Text style={[styles.h4, localStyles.themeTitle, { color: t.secondaryText }]}>
+                {camelToTitle(t.name)}
+                </Text>
+                {/* CheckerPreview shows the chessboard color scheme */}
+                <CheckerPreview lightColor={t.player1Square} darkColor={t.player2Square} />
+                {isLocked && !canBuy && (
+                  <View style={localStyles.priceRow}>
+                    <Text style={localStyles.priceText}>
+                      {val.status === "locked" ? val.price : "Coming Soon"}
                     </Text>
-                    {/* CheckerPreview shows the chessboard color scheme */}
-                    <CheckerPreview lightColor={t.player1Square} darkColor={t.player2Square} />
-                    {isLocked && !canBuy && (
-                      <View style={localStyles.priceRow}>
-                        <Text style={localStyles.priceText}>
-                          {val.status === "locked" ? val.price : "Coming Soon"}
+                  </View>
+                )}
+                {isLocked && (
+                  <View style={localStyles.lockedOverlay}>
+                    {canBuy ? (
+                      <TouchableOpacity
+                        style={[localStyles.buyButton, { backgroundColor: t.secondaryButton, borderColor: pillOutline }]}
+                        onPress={() => handleSwitchTheme(t.name)}
+                      >
+                        <Text style={[styles.h4, localStyles.buyButtonText, { color: t.secondaryText }]}>
+                          {val.price}
                         </Text>
-                      </View>
+                      </TouchableOpacity>
+                    ) : (
+                      <Ionicons name="lock-closed" size={isTablet ? 48 : 40} color="rgba(255,255,255,0.92)" />
                     )}
-                    {isLocked && (
-                      <View style={localStyles.lockedOverlay}>
-                        {canBuy ? (
-                          <TouchableOpacity
-                            style={[localStyles.buyButton, { backgroundColor: t.secondaryButton, borderColor: pillOutline }]}
-                            onPress={() => handleSwitchTheme(t.name)}
-                          >
-                            <Text style={[styles.h4, localStyles.buyButtonText, { color: t.secondaryText }]}>
-                              {val.price}
-                            </Text>
-                          </TouchableOpacity>
-                        ) : (
-                          <Ionicons name="lock-closed" size={isTablet ? 48 : 40} color="rgba(255,255,255,0.92)" />
-                        )}
-                      </View>
-                    )}
-                    {isSelected && <SelectionRing color={t.secondaryButton} cardRadius={TILE_RADIUS} />}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          ) : (
-            <Text style={[styles.h3, { color: theme.primaryText, textAlign: 'center', marginTop: 50 }]}>
-              Chess piece themes coming soon!
-            </Text>
-          )}
-        </ScrollView>
-      </BackgroundContext>
-    </GestureHandlerRootView>
+                  </View>
+                )}
+                {isSelected && <SelectionRing color={t.secondaryButton} cardRadius={TILE_RADIUS} />}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ) : (
+        <Text style={[styles.h3, { color: theme.primaryText, textAlign: 'center', marginTop: 50 }]}>
+          Chess piece themes coming soon!
+        </Text>
+      )}
+    </TabPage>
   );
 }

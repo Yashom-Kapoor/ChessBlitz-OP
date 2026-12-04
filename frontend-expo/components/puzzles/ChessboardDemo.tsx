@@ -1,4 +1,5 @@
 import React, { useState, useEffect, forwardRef, useImperativeHandle } from 'react';
+import { BOARD } from '@/constants/Colors';
 import { Dimensions } from 'react-native';
 import { fetchRandomPuzzle } from '@/api/RandomPuzzle';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
@@ -55,7 +56,7 @@ const ChessboardDemo = forwardRef<ChessboardDemoRef, ChessboardDemoProps>((props
     const defaultBoardSize = Math.floor(Dimensions.get('window').width / 8) * 8;
     const resolvedBoardSize = props.boardSize ?? defaultBoardSize;
     const pieceSize = resolvedBoardSize / 8;
-    const boardColors = props.colors ?? { black: '#739552', white: '#ebecd0' };
+    const boardColors = props.colors ?? BOARD;
 
     const [puzzle, setPuzzle] = useState<any | undefined>();
     const [error, setError] = useState<string | null>(null);
@@ -73,23 +74,26 @@ const ChessboardDemo = forwardRef<ChessboardDemoRef, ChessboardDemoProps>((props
                 let data: any | undefined;
 
                 if (props.puzzleId) {
+                    // Lesson puzzles name a specific id. If it is gone (404), keep the lesson
+                    // moving with a puzzle from the lesson's theme, then any puzzle.
                     try {
                         data = await fetchPuzzle(props.puzzleId);
                     } catch {
-                        // Fall through to themed / unthemed random puzzle
+                        if (props.puzzleTheme) {
+                            try {
+                                data = await fetchRandomPuzzle(props.puzzleTheme);
+                            } catch {
+                                // Fall through to an unthemed random puzzle
+                            }
+                        }
+                        if (!data) {
+                            data = await fetchRandomPuzzle();
+                        }
                     }
-                }
-
-                if (!data && props.puzzleTheme) {
-                    try {
-                        data = await fetchRandomPuzzle(props.puzzleTheme);
-                    } catch {
-                        // Fall through to unthemed random puzzle
-                    }
-                }
-
-                if (!data) {
-                    data = await fetchRandomPuzzle();
+                } else {
+                    // Category Play buttons: a failed lookup shows its error rather than an
+                    // unrelated board.
+                    data = await fetchRandomPuzzle(props.puzzleTheme);
                 }
 
                 if (!isActive) {

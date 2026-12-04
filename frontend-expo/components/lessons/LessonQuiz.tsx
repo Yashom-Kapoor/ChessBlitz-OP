@@ -1,9 +1,9 @@
 import GlassBlurView from '@/components/GlassBlurView';
-import { BackgroundContext } from '@/context/Backgrounds';
+import ThemeBackground from '@/components/ThemeBackground';
 import GlobalStyle from '@/context/GlobalStyle';
 import { useTheme } from '@/context/ThemeContext';
 import { parseQuiz, type QuizChoice } from '@/utils/ParseQuiz';
-import { useGlobalSearchParams } from 'expo-router';
+import { useIsTablet } from '@/hooks/useIsTablet';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -34,7 +34,7 @@ export default function LessonQuiz({
   pageForward,
 }: LessonQuizProps) {
   const { theme } = useTheme();
-  const isTablet = useGlobalSearchParams().isTablet === 'true';
+  const isTablet = useIsTablet();
   const styles = GlobalStyle(theme, isTablet);
   const radius = isTablet ? 30 : 20;
   const wrongAccent = theme.dark ? '#FF9292' : '#A82D39';
@@ -66,7 +66,7 @@ export default function LessonQuiz({
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.background }}>
-      <BackgroundContext theme={theme}>
+      <ThemeBackground>
         <ScrollView contentContainerStyle={{ ...styles.scrollContainer }}>
           <Animated.View entering={ZoomIn.duration(280)} style={localStyles.card}>
             <GlassBlurView
@@ -162,7 +162,7 @@ export default function LessonQuiz({
             </TouchableOpacity>
           </View>
         </ScrollView>
-      </BackgroundContext>
+      </ThemeBackground>
     </GestureHandlerRootView>
   );
 }

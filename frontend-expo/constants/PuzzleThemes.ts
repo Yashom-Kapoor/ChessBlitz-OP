@@ -28,6 +28,10 @@ export const PUZZLE_THEMES = [
 export type PuzzleTheme = (typeof PUZZLE_THEMES)[number];
 
 export const PUZZLE_THEME_TEXT_COLOR = '#FFFFFF';
+/** The locked "Coming Soon" row under the theme ratings. */
+export const COMING_SOON_COLOR = '#B8B8C8';
+/** The jigsaw board a set of nine puzzles is drawn on. It is the same in every app theme. */
+export const PUZZLE_BOARD = { frame: '#DDDDDD', piece: '#FFFFFF', badge: '#44475F', badgeText: '#FFFFFF' } as const;
 
 /**
  * Themes a player can get on the Rated Puzzles board. Unlocking isn't designed yet, so everything
