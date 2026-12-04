@@ -15,20 +15,24 @@ export const SUPABASE_KEY = extra.supabaseKey;
 /** Where the signed-in session is saved on the device. */
 export const AUTH_STORAGE_KEY = "chessblitz-auth";
 
+const isWeb = Platform.OS === "web";
+
 // Without a storage adapter supabase-js keeps the session in memory on React Native, so every
 // launch started signed out. AsyncStorage keeps it across launches, and offline too.
+// Not on web: there supabase-js already uses localStorage in the browser, and Expo also renders
+// web pages in Node, where AsyncStorage's web version fails because there is no `window`.
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: {
-    storage: AsyncStorage,
+    ...(isWeb ? {} : { storage: AsyncStorage }),
     storageKey: AUTH_STORAGE_KEY,
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: false,
+    detectSessionInUrl: isWeb,
   },
 });
 
 // Supabase's guidance for React Native: refresh tokens only while the app is in the foreground.
-if (Platform.OS !== "web") {
+if (!isWeb) {
   AppState.addEventListener("change", (state) => {
     if (state === "active") supabase.auth.startAutoRefresh();
     else supabase.auth.stopAutoRefresh();
