@@ -1,6 +1,6 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { ReactNode } from 'react';
-import { Text, TextInput, TextInputProps, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import ChunkyButton from '@/components/ui/ChunkyButton';
 import { Themes } from '@/constants/Themes';
 import GlobalStyle from '@/context/GlobalStyle';
 import { AUTH } from '@/constants/Colors';
@@ -59,18 +59,10 @@ export function AuthField({ isTablet, label, required, style, ...inputProps }: T
     );
 }
 
-export function AuthButton({ isTablet, title, onPress, disabled }: { isTablet: boolean; title: string; onPress?: () => void; disabled?: boolean }) {
-    const styles = GlobalStyle(theme, isTablet);
+export function AuthButton({ title, onPress, disabled }: { isTablet: boolean; title: string; onPress?: () => void; disabled?: boolean }) {
     return (
-        <TouchableOpacity onPress={onPress} disabled={disabled} style={{ alignSelf: 'center', width: '55%', marginTop: 10 }}>
-            <LinearGradient
-                colors={[AUTH.title, AUTH.button]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={{ borderRadius: 999, paddingVertical: isTablet ? 16 : 12, alignItems: 'center', opacity: disabled ? 0.6 : 1 }}
-            >
-                <Text style={[styles.h4, { color: theme.secondaryText }]}>{title}</Text>
-            </LinearGradient>
-        </TouchableOpacity>
+        <ChunkyButton title={title} onPress={onPress} disabled={disabled}
+            color={AUTH.button} textColor={theme.secondaryText}
+            style={{ alignSelf: 'stretch', marginTop: 10 }} />
     );
 }

@@ -97,7 +97,7 @@ test('solved pieces are checked and disabled, and claiming 1000 blitz appears on
   expect(texts().filter(t => t === '✓')).toHaveLength(9);
   expect(button('New board')).toBeUndefined();
   const claim = button('Claim 1000 blitz')!;
-  expect(root.root.findAllByType(Text).some(t => Array.isArray(t.props.children) && t.props.children.join('') === 'Claim 1000')).toBe(true);
+  expect(root.root.findAllByType(Text).some(t => [].concat(t.props.children).join('') === 'Claim 1000')).toBe(true);
   await act(async () => { claim.props.onPress(); });
   expect(claimBoardReward).toHaveBeenCalledTimes(1);
   expect(mockLoadShop).toHaveBeenCalledTimes(1);

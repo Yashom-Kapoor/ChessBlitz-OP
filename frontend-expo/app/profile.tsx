@@ -15,7 +15,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { supabase } from '@/api/SupabaseClient';
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { waitForPendingCompletion } from '@/utils/pendingCompletion';
-import { SHADOW } from '@/constants/Colors';
+import { DANGER_BUTTON, SHADOW } from '@/constants/Colors';
+import ChunkyButton from '@/components/ui/ChunkyButton';
 import type { Theme } from '@/constants/Themes';
 
 const InfoBox = ({
@@ -288,17 +289,7 @@ export default function ProfileScreen() {
       alignItems: 'center',
     },
     logoutButton: {
-      paddingVertical: isTablet ? 14 : 12,
-      paddingHorizontal: isTablet ? 40 : 32,
-      borderRadius: 20,
-      backgroundColor: 'rgba(255, 80, 80, 0.15)',  // light red with low opacity
-      borderWidth: 1,
-      borderColor: 'rgba(255, 80, 80, 0.25)',      // subtle border
-    },
-    logoutText: {
-      color: theme.primaryText,
-      fontSize: isTablet ? 18 : 16,
-      fontWeight: '600',
+      alignSelf: 'stretch',
     },
 
   });
@@ -475,11 +466,9 @@ export default function ProfileScreen() {
           
           {/* Log Out Button */}
           <View style={localStyles.logoutContainer}>
-            <TouchableOpacity style={[localStyles.logoutButton, { opacity: loggingOut ? 0.5 : 1 }]}
-              onPress={handleLogout} disabled={loggingOut} accessibilityRole="button"
-              accessibilityLabel="Log out" accessibilityState={{ disabled: loggingOut, busy: loggingOut }}>
-              <Text style={localStyles.logoutText}>{loggingOut ? 'Logging out…' : 'Log Out'}</Text>
-            </TouchableOpacity>
+            <ChunkyButton title={loggingOut ? 'Logging out…' : 'Log Out'} accessibilityLabel="Log out"
+              onPress={handleLogout} disabled={loggingOut} color={DANGER_BUTTON}
+              style={localStyles.logoutButton} />
           </View>
 
           <View style={localStyles.bottomSpacing} />

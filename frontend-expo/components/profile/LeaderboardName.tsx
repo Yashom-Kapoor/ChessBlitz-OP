@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import ChunkyButton from '@/components/ui/ChunkyButton';
 import Avatar from '@/components/Avatar';
 import { validateLeaderboardName } from '@/api/LeaderboardName';
 import { useUser } from '@/context/UserContext';
@@ -66,13 +67,8 @@ export default function LeaderboardName({ isTablet }: { isTablet: boolean }) {
         <Avatar uri={userData.avatarUrl} name={previewName} size={40} />
         <Text numberOfLines={1} style={[textStyles.h5, styles.previewName, { color: theme.primaryText }]}>{previewName}</Text>
       </View>}
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save leaderboard nickname"
-        accessibilityState={{ disabled: !canSave, busy }} disabled={!canSave}
-        onPress={() => { void save(draft); }}
-        style={[styles.button, { backgroundColor: theme.primaryText, opacity: canSave ? 1 : 0.5 }]}>
-        {busy ? <ActivityIndicator accessibilityLabel="Saving leaderboard nickname" color={theme.primaryButton} /> :
-          <Text style={[textStyles.b, { color: theme.primaryButton }]}>Save nickname</Text>}
-      </TouchableOpacity>
+      <ChunkyButton size="sm" title="Save nickname" accessibilityLabel="Save leaderboard nickname"
+        disabled={!canSave && !busy} loading={busy} onPress={() => { void save(draft); }} />
       {saved !== null && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Use account name"
         accessibilityState={{ disabled: !ready || busy }} disabled={!ready || busy}
         onPress={() => { void save(null); }} style={[styles.button, { opacity: busy ? 0.5 : 1 }]}>

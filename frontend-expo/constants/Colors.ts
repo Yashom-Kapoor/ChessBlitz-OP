@@ -26,7 +26,8 @@ export const SUCCESS = '#217A45';
 /** The landing, log in and sign up screens, which come before any theme is loaded. */
 export const AUTH = {
     title: '#FCEC7A',
-    button: '#DDFB7A',
+    /** Solid fill for auth buttons. Buttons are never gradients (see DESIGN.md). */
+    button: '#FCEC7A',
     card: '#2E3040CC',
     cardBorder: '#FFFFFF22',
     required: '#FF5C5C',
@@ -37,11 +38,12 @@ export const AUTH = {
     backdrop: '#00000099',
 } as const;
 
-/** The "Try Again" button after a wrong move. */
+/** Face of a destructive ChunkyButton (log out, unenroll). Same in every theme. */
+export const DANGER_BUTTON = '#E5484D';
+
+/** The "Try Again" button after a wrong move: a solid ChunkyButton face (its edge is derived). */
 export const RETRY_BUTTON = {
-    gradient: ['#FF8585', '#F55C68'],
-    edge: '#C43F50',
-    rim: '#FFFFFF40',
+    face: '#FF7A7A',
     label: '#32151D',
 } as const;
 

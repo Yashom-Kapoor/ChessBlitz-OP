@@ -24,7 +24,7 @@ Only run `npx expo run:ios` again when a native dependency changes. Don't hand-e
 
 ## Rules
 
-- **Design: read [DESIGN.md](DESIGN.md) before any UI work.** The core principles are consistency and spacing. Use filled Boxicons, radius 30 for boxes, pills for buttons, and Nunito (Black for titles, SemiBold for buttons, Bold for content).
+- **Design: read [DESIGN.md](DESIGN.md) before any UI work.** The core principles are consistency and spacing. Use filled Boxicons, radius 30 for boxes, `components/ui/ChunkyButton` for every button (solid color, darker bottom edge, no gradients), and Nunito (Black for titles and button labels, Bold for content).
 - **No hex literals in screens.** Colors come from `useTheme()`, `modeColors()`, or `constants/Colors.ts` / `constants/tabs.ts`. Hard-coded colors break the Shop themes.
 - **No `fetch()` in screens.** Add a function to `frontend-expo/api/` and call that.
 - **Server data lives in Context** (`UserContext`, `ShopContext`), not a screen's local state.
@@ -38,4 +38,6 @@ Only run `npx expo run:ios` again when a native dependency changes. Don't hand-e
 
 ## Log
 
-- 2026-12-03 — Added DESIGN.md from the team Figma style guide. Icons are decided as Boxicons filled (the app still uses SF Symbols and Material, which are listed as drift). Radii are decided as box 30 and button pill.
+- 2026-12-03 — Added DESIGN.md from the team Figma style guide. Icons are decided as Boxicons filled (the app still uses SF Symbols and Material, which are listed as drift). Box radius is decided as 30.
+- 2026-12-03 — Buttons now use `ChunkyButton`, modeled on the Puzzle Ratings rows. Pills and gradients are retired, which overrides the Figma guide's "buttons 100". Tests find buttons by `TouchableOpacity`, so ChunkyButton is built on it. Keep it that way, or update the test helpers together with it.
+- 2026-12-03 — Auth and connection screens render outside `ThemeProvider`. Shared components there can't assume `useTheme()` works. ChunkyButton guards it and falls back to `Themes.default`.

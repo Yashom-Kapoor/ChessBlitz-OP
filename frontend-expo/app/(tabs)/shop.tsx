@@ -13,7 +13,7 @@ import camelToTitle from "@/utils/CamelToTitle";
 import { buyItem } from "@/api/HandleShop";
 import SelectionRing from "@/components/SelectionRing";
 import TabPage from "@/components/TabPage";
-import { glassColorSchemeFor } from "@/utils/Glass";
+import ChunkyButton from "@/components/ui/ChunkyButton";
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { useUser } from '@/context/UserContext';
 import GuestLocked from '@/components/GuestLocked';
@@ -124,17 +124,6 @@ function ShopContent() {
     alignItems: "center",
     justifyContent: "center",
     marginTop: 10,
-    },
-    buyButton: {
-    paddingVertical: isTablet ? 10 : 8,
-    paddingHorizontal: isTablet ? 24 : 18,
-    borderRadius: 24,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    },
-    buyButtonText: {
-    textAlign: "center",
     },
 
   });
@@ -279,11 +268,6 @@ function ShopContent() {
             const isLocked = val.status !== "unlocked";
             // An affordable theme shows its price as a buy button instead of a lock
             const canBuy = val.status === "locked" && currency >= (val.price ?? Infinity);
-            // The pill is filled with the card's own colour, so its outline follows that colour's brightness
-            const pillOutline =
-              glassColorSchemeFor(t.secondaryButton, t) === "dark"
-                ? "rgba(255,255,255,0.9)"
-                : "rgba(0,0,0,0.65)";
 
             return (
               <TouchableOpacity
@@ -311,14 +295,9 @@ function ShopContent() {
                 {isLocked && (
                   <View style={localStyles.lockedOverlay}>
                     {canBuy ? (
-                      <TouchableOpacity
-                        style={[localStyles.buyButton, { backgroundColor: t.secondaryButton, borderColor: pillOutline }]}
-                        onPress={() => handleSwitchTheme(t.name)}
-                      >
-                        <Text style={[styles.h4, localStyles.buyButtonText, { color: t.secondaryText }]}>
-                          {val.price}
-                        </Text>
-                      </TouchableOpacity>
+                      <ChunkyButton size="sm" color={t.secondaryButton} textColor={t.secondaryText}
+                        title={String(val.price)} accessibilityLabel={`Buy ${camelToTitle(t.name)} for ${val.price}`}
+                        onPress={() => handleSwitchTheme(t.name)} />
                     ) : (
                       <Ionicons name="lock-closed" size={isTablet ? 48 : 40} color="rgba(255,255,255,0.92)" />
                     )}

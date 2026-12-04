@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import ChunkyButton from '@/components/ui/ChunkyButton';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { getMyRatings, ThemeRatings } from '@/api/Ratings';
 import ThemeRatingsList from '@/components/puzzles/ThemeRatingsList';
@@ -13,11 +14,10 @@ import { readGuestProgress } from '@/utils/guestProgress';
 import { BOARD_REWARD } from '@/api/BoardReward';
 import { BLITZ_COLOR } from '@/constants/Blitz';
 import { useUnlockedThemes } from '@/hooks/useUnlockedThemes';
-import { darken } from '@/constants/PuzzleThemes';
 import { useTheme } from '@/context/ThemeContext';
 import GlobalStyle from '@/context/GlobalStyle';
 import { useIsTablet } from '@/hooks/useIsTablet';
-import { RATED_BOARD_COLOR, WHITE } from '@/constants/Colors';
+import { RATED_BOARD_COLOR } from '@/constants/Colors';
 import { isCompletionPending, onCompletionSaved, waitForPendingCompletion } from '@/utils/pendingCompletion';
 
 
@@ -87,11 +87,6 @@ export default function PuzzlesScreen() {
   );
 
   const solved = board?.status === 'ready' ? board.completedIds.length : 0;
-  const buttonStyle = [localStyles.actionButton, {
-    backgroundColor: RATED_BOARD_COLOR,
-    borderBottomColor: darken(RATED_BOARD_COLOR, 0.22),
-    minHeight: isTablet ? 68 : 58,
-  }];
 
   return (
     <TabPage tab="puzzles" title={RATED_PUZZLES_TITLE} subtitle={RATED_PUZZLES_SUBTITLE}>
@@ -108,22 +103,12 @@ export default function PuzzlesScreen() {
               {solved} of 9 solved
             </Text>
             {solved === 9 && !board.claimed && (
-              <TouchableOpacity accessibilityRole="button"
+              // Guests earn no blitz: a finished board just moves on to the next one.
+              <ChunkyButton color={RATED_BOARD_COLOR} onPress={claimReward} style={localStyles.action}
                 accessibilityLabel={isGuest ? 'Next board' : `Claim ${BOARD_REWARD} blitz`}
-                accessibilityState={{ disabled: claiming, busy: claiming }} disabled={claiming}
-                onPress={claimReward} style={[buttonStyle, localStyles.claimButton]}>
-                {claiming ? <ActivityIndicator testID="claim-spinner" color={WHITE} /> : isGuest ? (
-                  // Guests earn no blitz: a finished board just moves on to the next one.
-                  <Text style={[localStyles.buttonText, { fontSize: isTablet ? 24 : 20 }]}>Next board</Text>
-                ) : (
-                  <>
-                    <MaterialCommunityIcons name="lightning-bolt" size={isTablet ? 32 : 28} color={BLITZ_COLOR} />
-                    <Text style={[localStyles.buttonText, { fontSize: isTablet ? 24 : 20 }]}>
-                      Claim {BOARD_REWARD}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
+                loading={claiming} testID="claim"
+                title={isGuest ? 'Next board' : `Claim ${BOARD_REWARD}`}
+                icon={isGuest ? undefined : <MaterialCommunityIcons name="lightning-bolt" size={isTablet ? 32 : 28} color={BLITZ_COLOR} />} />
             )}
             {claimError && (
               <Text accessibilityRole="alert" style={[localStyles.statusText, { color: theme.primaryText }]}>
@@ -136,10 +121,8 @@ export default function PuzzlesScreen() {
             <Text accessibilityRole="alert" style={[localStyles.statusText, { color: theme.primaryText }]}>
               {board.error}
             </Text>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Retry loading puzzles"
-              onPress={() => puzzleBoard?.retry()} style={buttonStyle}>
-              <Text style={[localStyles.buttonText, { fontSize: isTablet ? 24 : 20 }]}>Try again</Text>
-            </TouchableOpacity>
+            <ChunkyButton color={RATED_BOARD_COLOR} title="Try again" accessibilityLabel="Retry loading puzzles"
+              onPress={() => puzzleBoard?.retry()} style={localStyles.action} />
           </View>
         ) : (
           <View style={localStyles.status}>
@@ -163,9 +146,6 @@ const localStyles = StyleSheet.create({
   progress: { fontFamily: 'Nunito', fontWeight: '900', textAlign: 'center', marginTop: 18 },
   status: { minHeight: 280, justifyContent: 'center' },
   statusText: { fontFamily: 'Nunito', fontSize: 17, fontWeight: '700', textAlign: 'center', marginTop: 12 },
-  actionButton: { borderRadius: 24, borderBottomWidth: 6, padding: 14, marginTop: 18,
-    alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: 'Nunito', fontWeight: '900', color: WHITE },
-  claimButton: { flexDirection: 'row', gap: 8 },
+  action: { marginTop: 18 },
   ratingsHeading: { textAlign: 'center', width: '100%' },
 });
