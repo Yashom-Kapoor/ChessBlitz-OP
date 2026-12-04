@@ -17,7 +17,11 @@ from postgrest.exceptions import APIError
 
 from backend.generate_hints import MODEL, generate_move, load_examples, openrouter_client
 from backend.hint_records import records_from_puzzle
-from backend.records_api import get_records, service_client, teaching_themes_from_rows
+from backend.records_api import (get_records, normalize_themes, service_client, teaching_themes_from_rows,
+                                 to_api_record)
+from facts.engine import Analyzer
+from facts.pipeline import build_records
+from facts.records import PuzzleDataError
 
 HERE = Path(__file__).resolve().parent
 MINI_CSV = HERE.parent / "data" / "content" / "mini-puzzles.csv"
@@ -43,6 +47,37 @@ def offline_records(puzzle_ids: list[str]) -> dict[str, list[dict]]:
                     mini_rows.setdefault(row["PuzzleId"], []).append(row)
         for puzzle_id, rows in mini_rows.items():
             found[puzzle_id] = records_from_puzzle(puzzle_id, rows[0], teaching_themes_from_rows(rows))
+    return found
+
+
+def puzzles_table_records(puzzle_ids: list[str], client=None, analyzer_factory=None) -> dict[str, list[dict]]:
+    """Records for puzzles that only exist in the Puzzles table (the app plays from it, so many
+    puzzles have no Puzzles_Mini row and no stored records). Uses Stockfish when it's installed."""
+    if not puzzle_ids:
+        return {}
+    client = client or service_client()
+    rows = (client.table("Puzzles").select("PuzzleId,FEN,Moves,Themes")
+            .in_("PuzzleId", puzzle_ids).execute().data) or []
+    try:
+        analyzer = (analyzer_factory or Analyzer)()
+    except (FileNotFoundError, OSError) as error:
+        LOG.warning("Stockfish unavailable, building records without engine analysis: %s", error)
+        analyzer = None
+    found = {}
+    try:
+        for row in rows:
+            puzzle_id = row["PuzzleId"]
+            source = {"puzzle_id": puzzle_id, "fen": row.get("FEN"), "moves": row.get("Moves")}
+            try:
+                built, _flags = build_records(source, analyzer)
+            except PuzzleDataError as error:
+                LOG.warning("%s has bad puzzle data: %s", puzzle_id, error)
+                continue
+            themes = normalize_themes(row.get("Themes"))
+            found[puzzle_id] = [to_api_record(record, themes, []) for record in built]
+    finally:
+        if analyzer is not None:
+            analyzer.close()
     return found
 
 
@@ -84,6 +119,7 @@ def main(argv=None) -> int:
             for pid in ids:
                 by_puzzle[pid] = get_records(pid)
             by_puzzle.update(offline_records([pid for pid in ids if not by_puzzle[pid]]))
+            by_puzzle.update(puzzles_table_records([pid for pid in ids if not by_puzzle.get(pid)]))
     except (APIError, ValueError, OSError) as error:
         parser.error(str(error))
     if missing := [pid for pid in ids if not by_puzzle.get(pid)]:

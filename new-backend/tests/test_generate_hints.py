@@ -7,7 +7,7 @@ from backend.generate_hints import (generate_move, load_examples, reflection_tem
                                     template_hints)
 from backend.hint_cache import HintCache
 from backend.hint_validation import HintValidator
-from generate_hints import main, offline_records
+from generate_hints import main, offline_records, puzzles_table_records
 from test_classroom_membership import backend as api
 
 def missing_stockfish():
@@ -100,6 +100,18 @@ class HintGeneratorTests(unittest.TestCase):
                     self.assertEqual(text, template_hints(record, validator)[0])
                     if (puzzle_id, record["move_index"]) in expected:
                         self.assertEqual(text, expected[puzzle_id, record["move_index"]])
+
+    def test_puzzles_table_fallback_builds_records(self):
+        rows = [{"PuzzleId": "00qqD", "Themes": "mate mateIn1", "Moves": "g8f6 h5f7",
+                 "FEN": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3"}]
+        query = Mock()
+        query.select.return_value.in_.return_value.execute.return_value = Mock(data=rows)
+        client = Mock(table=Mock(return_value=query))
+        found = puzzles_table_records(["00qqD"], client, analyzer_factory=missing_stockfish)
+        record = found["00qqD"][0]
+        self.assertEqual((record["move_san"], record["from"], record["to"]), ("Qxf7#", "h5", "f7"))
+        self.assertEqual(record["themes"], ["mate", "mateIn1"])
+        client.table.assert_called_once_with("Puzzles")
 
     def test_dry_run_does_not_save(self):
         with patch("generate_hints.save_hints") as save, patch("builtins.print"):
