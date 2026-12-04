@@ -1,6 +1,7 @@
 import GlassBlurView from '@/components/GlassBlurView';
 import Avatar from '@/components/Avatar';
 import ClassroomMembership from '@/components/profile/ClassroomMembership';
+import GuestLocked from '@/components/GuestLocked';
 import LeaderboardName from '@/components/profile/LeaderboardName';
 import { chooseProfilePhoto } from '@/utils/profilePhoto';
 import ThemeBackground from '@/components/ThemeBackground';
@@ -53,7 +54,7 @@ export default function ProfileScreen() {
   const isTablet = useIsTablet();
   const styles = GlobalStyle(theme, isTablet);
   const router = useRouter();
-  const { authUserId, userData, loadUser, updateUserData, saveAvatar } = useUser();
+  const { authUserId, userData, isGuest, loadUser, updateUserData, saveAvatar } = useUser();
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const photoBusy = useRef(false);
 
@@ -149,7 +150,7 @@ export default function ProfileScreen() {
     }
   }, [loadUser]);
 
-  const handleLogout = async () => {
+  const logOut = async () => {
     if (logoutBusy.current) return;
     logoutBusy.current = true;
     setLoggingOut(true);
@@ -163,6 +164,16 @@ export default function ProfileScreen() {
       logoutBusy.current = false;
       setLoggingOut(false);
     }
+  };
+
+  // A guest can't sign back in to the same guest account, so signing out loses their progress
+  // (UserContext deletes it from the device); say so first.
+  const handleLogout = () => {
+    if (!isGuest) return void logOut();
+    Alert.alert('Log out of guest mode?', 'This deletes your guest progress on this device.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log Out', style: 'destructive', onPress: () => void logOut() },
+    ]);
   };
 
   const [isEditing, setIsEditing] = useState(false);
@@ -308,6 +319,11 @@ export default function ProfileScreen() {
         >
           {/* Header Section */}
           <View style={localStyles.header}>
+            {isGuest ? (
+              <View style={localStyles.avatarContainer}>
+                <Avatar name={userData.name} uri={null} size={isTablet ? 120 : 100} />
+              </View>
+            ) : (<>
             <TouchableOpacity style={localStyles.avatarContainer} onPress={handleChangePhoto}
               disabled={uploadingPhoto || !userData.userId} accessibilityRole="button"
               accessibilityLabel="Change profile photo"
@@ -332,7 +348,15 @@ export default function ProfileScreen() {
                 {isEditing ? 'Save' : 'Edit Profile'}
               </Text>
             </TouchableOpacity>
+            </>)}
           </View>
+
+          {isGuest && (
+            <InfoBox theme={theme} isTablet={isTablet}>
+              <GuestLocked compact
+                message="You're playing as a guest. Your progress stays on this device. Create an account to keep it safe, earn blitz and join a class." />
+            </InfoBox>
+          )}
 
           {/* General Information Box */}
           <InfoBox style={localStyles.generalInfoBox} theme={theme} isTablet={isTablet}>
@@ -361,7 +385,7 @@ export default function ProfileScreen() {
               </View>
             </View>
 
-            <View style={localStyles.infoRow}>
+            {!isGuest && <View style={localStyles.infoRow}>
               <Text style={localStyles.icon}>📧</Text>
               <View style={localStyles.infoContent}>
                 <Text style={[styles.h6, { color: `${theme.primaryText}60` }]}>Email</Text>
@@ -376,11 +400,12 @@ export default function ProfileScreen() {
                   <Text style={[styles.h5, localStyles.infoValue]}>{userData.email}</Text>
                 )}
               </View>
-            </View>
+            </View>}
 
             <View style={localStyles.divider} />
 
-            <View style={localStyles.statsRow}>
+            {/* With no Member Since row below, a guest's stats close the card. */}
+            <View style={[localStyles.statsRow, isGuest && { marginBottom: 0 }]}>
               <View style={localStyles.statItem}>
                 <Text style={localStyles.statIcon}>🏆</Text>
                 <Text style={[styles.h2, localStyles.statValue]}>{userData.overallRating}</Text>
@@ -396,15 +421,15 @@ export default function ProfileScreen() {
               </View>
             </View>
 
-            <View style={localStyles.infoContent}>
+            {!isGuest && <View style={localStyles.infoContent}>
               <Text style={[styles.h6, { color: `${theme.primaryText}60` }]}>Member Since</Text>
               <Text style={[styles.h5, localStyles.infoValue]}>{userData.joinDate}</Text>
-            </View>
+            </View>}
           </InfoBox>
 
-          <InfoBox style={localStyles.generalInfoBox} theme={theme} isTablet={isTablet}>
+          {!isGuest && <InfoBox style={localStyles.generalInfoBox} theme={theme} isTablet={isTablet}>
             <LeaderboardName key={authUserId ?? 'signed-out'} isTablet={isTablet} />
-          </InfoBox>
+          </InfoBox>}
 
           {/* Notifications Box */}
           <InfoBox style={localStyles.notificationsBox} theme={theme} isTablet={isTablet}>
@@ -444,9 +469,9 @@ export default function ProfileScreen() {
           </InfoBox>
 
           {/* Enroll / Unenroll Box */}
-          <InfoBox style={localStyles.enrollBox} theme={theme} isTablet={isTablet}>
+          {!isGuest && <InfoBox style={localStyles.enrollBox} theme={theme} isTablet={isTablet}>
             <ClassroomMembership isTablet={isTablet} refreshKey={classroomRefreshKey} />
-          </InfoBox>
+          </InfoBox>}
           
           {/* Log Out Button */}
           <View style={localStyles.logoutContainer}>

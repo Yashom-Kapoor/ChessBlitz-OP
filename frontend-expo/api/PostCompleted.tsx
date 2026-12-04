@@ -1,6 +1,7 @@
 import { getApiUrl } from "@/constants/urls";
 import { supabase } from "@/api/SupabaseClient";
 import { announceCompletionSaved, trackCompletion } from "@/utils/pendingCompletion";
+import { recordGuestResult } from "@/utils/guestProgress";
 
 export interface CompletedPuzzleData {
     studentid: string;
@@ -10,6 +11,9 @@ export interface CompletedPuzzleData {
     hintsUsed?: number;
     undosUsed?: number;
     redosUsed?: number;
+    /** The puzzle's own rating and theme tags. A guest's rating is worked out from these on the device. */
+    puzzleRating?: number | string;
+    themes?: unknown;
 }
 
 /** Saves a result. Screens that reload rating or coins wait for it via `waitForPendingCompletion`. */
@@ -32,6 +36,18 @@ async function sendCompletedPuzzle(data: CompletedPuzzleData): Promise<unknown> 
         };
 
         const { data: { session } } = await supabase.auth.getSession();
+        // A guest has no account on the server: their progress stays on this device.
+        if (session?.user.is_anonymous) {
+            if (session.user.id !== data.studentid) return null;
+            const puzzleRating = Number(data.puzzleRating);
+            if (!Number.isFinite(puzzleRating)) throw new Error('This puzzle has no rating to score against.');
+            const saved = await recordGuestResult(data.studentid, {
+                puzzleRating, themes: data.themes, completed: data.completed,
+            });
+            announceCompletionSaved(saved);
+            return saved;
+        }
+
         const response = await fetch(`${getApiUrl()}/puzzles/completed`, {
             method: 'POST',
             headers: {

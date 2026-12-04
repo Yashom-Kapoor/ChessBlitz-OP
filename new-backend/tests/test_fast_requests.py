@@ -11,8 +11,9 @@ backend = fixtures.backend
 SECRET = 'test-jwt-secret-that-is-long-enough-for-hs256'
 
 
-def make_token(user_id='alice', secret=SECRET, audience='authenticated', expires_in=3600):
-    return pyjwt.encode({'sub': user_id, 'aud': audience, 'exp': int(time.time()) + expires_in}, secret, algorithm='HS256')
+def make_token(user_id='alice', secret=SECRET, audience='authenticated', expires_in=3600, **claims):
+    return pyjwt.encode({'sub': user_id, 'aud': audience, 'exp': int(time.time()) + expires_in, **claims},
+                        secret, algorithm='HS256')
 
 
 class VerifyTokenTest(unittest.TestCase):
@@ -47,7 +48,7 @@ class VerifyTokenTest(unittest.TestCase):
         token = make_token()
         with patch.object(backend, 'SUPABASE_JWT_SECRET', None):
             backend.verify_token(token)
-            backend._verified_tokens[token] = ('alice', time.time() - 1)
+            backend._verified_tokens[token] = ('alice', time.time() - 1, False)
             backend.verify_token(token)
         self.assertEqual(self.get_user.call_count, 2)
 
@@ -65,6 +66,80 @@ class VerifyTokenTest(unittest.TestCase):
         self.get_user.side_effect = Exception('invalid JWT')
         response = backend.app.test_client().get('/users/me', headers={'Authorization': 'Bearer nope'})
         self.assertEqual(response.status_code, 401)
+
+
+class GuestTokenTest(unittest.TestCase):
+    """A guest ("Continue without an account") is an anonymous Supabase user."""
+
+    def setUp(self):
+        backend._verified_tokens.clear()
+        self.addCleanup(backend._verified_tokens.clear)
+        self.get_user = MagicMock(return_value=SimpleNamespace(user=SimpleNamespace(id='anon', is_anonymous=True)))
+        p = patch.object(backend, 'supabase', SimpleNamespace(auth=SimpleNamespace(get_user=self.get_user)))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_secret_path_reads_the_anonymous_claim(self):
+        with patch.object(backend, 'SUPABASE_JWT_SECRET', SECRET):
+            self.assertEqual(backend.verify_token_details(make_token('anon', is_anonymous=True)), ('anon', True))
+            self.assertEqual(backend.verify_token_details(make_token('alice', is_anonymous=False)), ('alice', False))
+            self.assertEqual(backend.verify_token_details(make_token('alice')), ('alice', False))
+
+    def test_auth_path_reads_the_user_and_caches_the_flag(self):
+        token = make_token('anon')
+        with patch.object(backend, 'SUPABASE_JWT_SECRET', None):
+            self.assertEqual(backend.verify_token_details(token), ('anon', True))
+            self.assertEqual(backend.verify_token_details(token), ('anon', True))
+        self.get_user.assert_called_once_with(token)
+
+
+class GuestRoutesTest(unittest.TestCase):
+    """Guests keep their progress on the device; account-only routes refuse them before any work."""
+
+    ACCOUNT_ONLY = [
+        ('post', '/puzzles/completed', {'puzzleid': 'p1', 'studentid': 'anon', 'completed': True}),
+        ('post', '/puzzles/board-reward', None),
+        ('get', '/shop/me', None),
+        ('put', '/shop/board_theme_wood', None),
+        ('patch', '/users/me/leaderboard-name', {'leaderboard_name': 'Guesty'}),
+        ('post', '/classrooms/join', {'join_code': 'ABC123'}),
+    ]
+
+    def setUp(self):
+        backend._verified_tokens.clear()
+        self.addCleanup(backend._verified_tokens.clear)
+        self.database = MagicMock()
+        for p in [patch.object(backend, 'SUPABASE_JWT_SECRET', SECRET),
+                  patch.object(backend, 'get_supabase_with_auth', return_value=self.database)]:
+            p.start()
+            self.addCleanup(p.stop)
+        self.client = backend.app.test_client()
+
+    def call(self, method, path, body, token):
+        return getattr(self.client, method)(path, headers={'Authorization': f'Bearer {token}'}, json=body)
+
+    def test_guests_are_refused_account_only_routes(self):
+        token = make_token('anon', is_anonymous=True)
+        for method, path, body in self.ACCOUNT_ONLY:
+            with self.subTest(path=path):
+                response = self.call(method, path, body, token)
+                self.assertEqual(response.status_code, 403)
+                self.assertTrue(response.json['error'].startswith('Create an account to '))
+        self.database.table.assert_not_called()
+
+    def test_accounts_get_past_the_guest_check(self):
+        token = make_token('alice', is_anonymous=False)
+        with patch.object(backend, 'get_puzzle_by_id', return_value=None):
+            for method, path, body in self.ACCOUNT_ONLY:
+                with self.subTest(path=path):
+                    self.assertNotEqual(self.call(method, path, body, token).status_code, 403)
+
+    def test_guests_can_still_load_puzzles(self):
+        puzzle = {'PuzzleId': 'p1', 'FEN': '8/8/8/8/8/8/8/8 w - - 0 1', 'Moves': 'e2e4', 'Rating': 1200, 'Themes': 'fork'}
+        with patch.object(backend, 'get_puzzle_by_id', return_value=puzzle):
+            response = self.call('get', '/puzzles/p1/', None, make_token('anon', is_anonymous=True))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json['puzzleid'], 'p1')
 
 
 class UserSupabaseTest(unittest.TestCase):

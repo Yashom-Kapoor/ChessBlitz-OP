@@ -21,7 +21,10 @@ type BoardContext = {
   board: PuzzleBoard | null;
   ensure: () => void;
   retry: () => void;
-  /** Pays the reward for a finished board, then draws the next one. Rejects if the reward fails. */
+  /**
+   * Pays the reward for a finished board, then draws the next one. Rejects if the reward fails.
+   * A guest earns no blitz, so for them this only draws the next board.
+   */
   claim: () => Promise<void>;
   complete: (boardId: string, puzzleId: string) => boolean;
 };
@@ -55,7 +58,12 @@ function parseSavedBoard(raw: string | null): PuzzleBoard | null {
 
 // A ready board is saved on this device per account, so checkmarks survive an app restart.
 // The root keys this provider by account, so switching accounts remounts it and reads that account's board.
-export function PuzzleBoardProvider({ userId = null, children }: { userId?: string | null; children: React.ReactNode }) {
+export function PuzzleBoardProvider({ userId = null, isGuest = false, children }: {
+  userId?: string | null;
+  /** Playing without an account: a finished board pays nothing. */
+  isGuest?: boolean;
+  children: React.ReactNode;
+}) {
   const unlockedThemes = useUnlockedThemes();
   const unlocked = useRef(unlockedThemes);
   unlocked.current = unlockedThemes;
@@ -118,7 +126,7 @@ export function PuzzleBoardProvider({ userId = null, children }: { userId?: stri
       finished.completedIds.length !== BOARD_SIZE) return;
     claiming.current = true;
     try {
-      await claimBoardReward();
+      if (!isGuest) await claimBoardReward();
     } finally {
       claiming.current = false;
     }
@@ -126,7 +134,7 @@ export function PuzzleBoardProvider({ userId = null, children }: { userId?: stri
     if (!mounted.current || current.current !== finished) return;
     publish({ ...finished, claimed: true });
     load(unlocked.current, finished.puzzleIds);
-  }, [load, publish]);
+  }, [isGuest, load, publish]);
   const complete = useCallback((boardId: string, puzzleId: string) => {
     const active = current.current;
     if (!mounted.current || active?.status !== 'ready' || active.id !== boardId ||

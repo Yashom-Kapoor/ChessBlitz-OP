@@ -15,13 +15,28 @@ import SelectionRing from "@/components/SelectionRing";
 import TabPage from "@/components/TabPage";
 import { glassColorSchemeFor } from "@/utils/Glass";
 import { useIsTablet } from '@/hooks/useIsTablet';
+import { useUser } from '@/context/UserContext';
+import GuestLocked from '@/components/GuestLocked';
 
 
 
 const TILE_RADIUS = 16;
 
-// Main screen component that displays all themes
+// A guest has no blitz to spend: the shop asks them to create an account instead.
 export default function ShopScreen() {
+  const { isGuest } = useUser();
+  if (isGuest) {
+    return (
+      <TabPage tab="shop" contentStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+        <GuestLocked message="Create an account to earn blitz and unlock themes." />
+      </TabPage>
+    );
+  }
+  return <ShopContent />;
+}
+
+// Main screen component that displays all themes
+function ShopContent() {
   const { theme, setTheme } = useTheme();
   const isTablet = useIsTablet();
   const { width: screenWidth } = useWindowDimensions();

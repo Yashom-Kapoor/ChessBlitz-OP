@@ -92,10 +92,18 @@ _verified_tokens_lock = threading.Lock()
 
 def verify_token(token: str) -> str:
     """The user id for a valid access token. Raises if the token is invalid or expired."""
+    return verify_token_details(token)[0]
+
+
+def verify_token_details(token: str) -> tuple[str, bool]:
+    """(user id, whether it is an anonymous guest) for a valid access token.
+
+    "Continue without an account" signs in anonymously: a real Supabase user with no Users or Shop
+    row, whose progress stays on their device. Raises if the token is invalid or expired."""
     now = time.time()
     cached = _verified_tokens.get(token)
     if cached and cached[1] > now:
-        return cached[0]
+        return cached[0], cached[2]
 
     try:
         header = pyjwt.get_unverified_header(token)
@@ -104,12 +112,15 @@ def verify_token(token: str) -> str:
         header, claims = {}, None  # Not a JWT: Supabase Auth gives the verdict.
 
     if claims is not None and header.get("alg") == "HS256" and SUPABASE_JWT_SECRET:
-        user_id = pyjwt.decode(token, SUPABASE_JWT_SECRET, algorithms=["HS256"], audience="authenticated")["sub"]
+        verified = pyjwt.decode(token, SUPABASE_JWT_SECRET, algorithms=["HS256"], audience="authenticated")
+        user_id, anonymous = verified["sub"], verified.get("is_anonymous") is True
     elif claims is not None and header.get("kid") and header.get("alg") != "HS256":
         # Asymmetric signing keys: checked locally against the project's cached public keys.
-        user_id = supabase.auth.get_claims(token)["claims"]["sub"]
+        verified = supabase.auth.get_claims(token)["claims"]
+        user_id, anonymous = verified["sub"], verified.get("is_anonymous") is True
     else:
-        user_id = supabase.auth.get_user(token).user.id
+        user = supabase.auth.get_user(token).user
+        user_id, anonymous = user.id, getattr(user, "is_anonymous", False) is True
 
     if not user_id:
         raise ValueError("Token has no user")
@@ -117,10 +128,10 @@ def verify_token(token: str) -> str:
     if isinstance(expiry, (int, float)):
         with _verified_tokens_lock:
             if len(_verified_tokens) > 1000:
-                for key in [k for k, (_, until) in _verified_tokens.items() if until <= now]:
+                for key in [k for k, (_, until, _) in _verified_tokens.items() if until <= now]:
                     del _verified_tokens[key]
-            _verified_tokens[token] = (user_id, min(expiry, now + TOKEN_CACHE_SECONDS))
-    return user_id
+            _verified_tokens[token] = (user_id, min(expiry, now + TOKEN_CACHE_SECONDS), anonymous)
+    return user_id, anonymous
 
 
 # Decorator: verify JWT, attach user_id to g, return 401 if invalid/missing
@@ -132,12 +143,26 @@ def require_auth(f):
             print("[auth] FAIL: no token in header")
             return jsonify({"error": "Missing authorization token"}), 401
         try:
-            g.user_id = verify_token(token)
+            g.user_id, g.is_anonymous = verify_token_details(token)
         except Exception as e:
             print(f"[auth] FAIL: token present but verification failed — {e}")
             return jsonify({"error": "Invalid or expired token"}), 401
         return f(*args, **kwargs)
     return decorated
+
+
+# Decorator, stacked BELOW @require_auth: 403 for guests (anonymous sign-ins). They can play
+# puzzles and read hints and lessons, but saving progress, blitz, the shop, the leaderboard
+# nickname and classes need an account. The app keeps a guest's progress on their device instead.
+def require_account(action: str):
+    def wrap(f):
+        @wraps(f)
+        def decorated(*args, **kwargs):
+            if g.get("is_anonymous"):
+                return jsonify({"error": f"Create an account to {action}."}), 403
+            return f(*args, **kwargs)
+        return decorated
+    return wrap
 
 # Decorator: 404 unless DEV_TOOLS=1. Read per-request so flipping .env only needs a restart,
 # not a code change. Stack it ABOVE @require_auth so it runs first — with the flag off the route
@@ -582,6 +607,7 @@ def get_user():
 
 @app.route("/users/me/leaderboard-name", methods=["PATCH"])
 @require_auth
+@require_account("appear on the leaderboard")
 def set_leaderboard_name():
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or "leaderboard_name" not in data:
@@ -711,6 +737,7 @@ def get_puzzle_route(puzzle_id):
 # Mark puzzle as completed
 @app.route("/puzzles/completed", methods=["POST"])
 @require_auth
+@require_account("save your progress")
 def completed_puzzle_route():
     token = get_bearer_token(request)
     supabase = get_supabase_with_auth(token)
@@ -757,6 +784,7 @@ BOARD_REWARD = 1000
 
 @app.route("/puzzles/board-reward", methods=["POST"])
 @require_auth
+@require_account("earn blitz")
 def board_reward_route():
     token = get_bearer_token(request)
     supabase = get_supabase_with_auth(token)
@@ -1002,6 +1030,7 @@ def route_my_classroom():
 # Join a classroom
 @app.route("/classrooms/join", methods=["POST"])
 @require_auth
+@require_account("join a class")
 def route_join_classroom():
     data = request.get_json(silent=True)
     join_code = data.get("join_code") if isinstance(data, dict) else None
@@ -1056,6 +1085,7 @@ def route_get_students_with_ordering(classroom_id, sorting_method:str):
 # -------- SHOP MANAGEMENT --------
 @app.route("/shop/me", methods=["GET"])
 @require_auth
+@require_account("use the shop")
 def get_shop_data_route():
     token = get_bearer_token(request)
     supabase = get_supabase_with_auth(token)
@@ -1082,6 +1112,7 @@ def get_prices():
 
 @app.route("/shop/<item>", methods=["PUT"])
 @require_auth
+@require_account("use the shop")
 def buy_item(item):
     token = get_bearer_token(request)
     supabase = get_supabase_with_auth(token)

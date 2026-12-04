@@ -14,12 +14,14 @@ type Props = { scores: LeaderboardScore[]; playerId?: string; status: Leaderboar
 /** The player's place on the global leaderboard with their neighbours; opens the full rankings. */
 export default function LeaderboardCard({ scores, playerId, status }: Props) {
     const router = useRouter();
-    const { userData } = useUser();
+    const { userData, isGuest } = useUser();
     const { theme } = useTheme();
     const { u, compact, row, cardInset, label } = useHomeLayout();
     const { panel, background, primaryText: text, accent } = theme;
     const emptyTitle = status === 'loading' ? 'Loading rankings…'
-        : status === 'error' ? 'Rankings unavailable' : 'Not ranked yet';
+        : status === 'error' ? 'Rankings unavailable'
+        // Guests play without an account, so they never get a row of their own.
+        : isGuest ? 'Create an account to appear on the leaderboard' : 'Not ranked yet';
 
     return (
         <View>

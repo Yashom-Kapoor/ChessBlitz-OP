@@ -41,6 +41,7 @@ type PuzzleData = {
     moves: string;
     puzzleid: string;
     rating?: number | string;
+    themes?: string | string[];
 };
 
 type MoveNotation = {
@@ -261,6 +262,8 @@ export default function DemoPuzzle() {
                     undosUsed,
                     redosUsed,
                     completed: true,
+                    puzzleRating: currentPuzzle.rating,
+                    themes: currentPuzzle.themes,
                 });
             } catch (submitError) {
                 console.error('Failed to submit puzzle completion:', submitError);

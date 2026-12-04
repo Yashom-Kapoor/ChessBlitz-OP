@@ -5,6 +5,8 @@ import { getCurrentUser } from '@/api/User';
 import { uploadAvatar } from '@/api/Avatars';
 import { updateLeaderboardName } from '@/api/LeaderboardName';
 import { supabase } from '@/api/SupabaseClient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { guestProgressKey, recordGuestResult } from '@/utils/guestProgress';
 
 jest.mock('@/api/User', () => ({ getCurrentUser: jest.fn() }));
 jest.mock('@/api/Avatars', () => ({ uploadAvatar: jest.fn() }));
@@ -160,8 +162,9 @@ describe('offline at launch', () => {
   const launch = async () => {
     await act(async () => {
       authChanged('INITIAL_SESSION', null);
+      // The saved-session read resolves; an offline or signed-out launch schedules no profile load.
       await Promise.resolve();
-      jest.runOnlyPendingTimers();
+      await Promise.resolve();
     });
   };
 
@@ -206,5 +209,85 @@ describe('offline at launch', () => {
     await act(async () => { finishRead('alice'); });
     expect(context.authUserId).toBe('bob');
     expect(context.authOffline).toBe(false);
+  });
+});
+
+describe('guest (continue without an account)', () => {
+  const signInAsGuest = async id => {
+    getCurrentUser.mockClear();
+    await act(async () => {
+      authChanged('SIGNED_IN', { user: { id, is_anonymous: true } });
+      jest.runOnlyPendingTimers();
+    });
+  };
+
+  beforeEach(async () => {
+    jest.useRealTimers();
+    await AsyncStorage.clear();
+    jest.useFakeTimers();
+  });
+
+  // Lets the device-storage reads (real promises behind the AsyncStorage mock) finish.
+  const settle = () => act(async () => {
+    jest.useRealTimers();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    jest.useFakeTimers();
+  });
+
+  test('is called Guest, with the rating saved on this device, never asking the server', async () => {
+    jest.useRealTimers();
+    await recordGuestResult('anon-1', { puzzleRating: 1200, completed: true });
+    jest.useFakeTimers();
+    await signInAsGuest('anon-1');
+    await settle();
+    expect(context.authUserId).toBe('anon-1');
+    expect(context.isGuest).toBe(true);
+    expect(context.userData.name).toBe('Guest');
+    expect(context.userData.totalPuzzlesSolved).toBe('1');
+    expect(Number(context.userData.overallRating)).toBeGreaterThan(0);
+    expect(getCurrentUser).not.toHaveBeenCalled();
+
+    // A reload elsewhere (after a puzzle, or Try again) reads the device again, not the server.
+    await act(async () => { await context.loadUser(); });
+    expect(getCurrentUser).not.toHaveBeenCalled();
+    expect(context.userData.name).toBe('Guest');
+  });
+
+  test('signing in to a real account starts fresh and deletes the guest progress', async () => {
+    jest.useRealTimers();
+    await recordGuestResult('anon-1', { puzzleRating: 1200, completed: true });
+    jest.useFakeTimers();
+    await signInAsGuest('anon-1');
+    await signIn('bob');
+    await settle();
+    expect(context.isGuest).toBe(false);
+    expect(getCurrentUser).toHaveBeenCalled();
+    expect(context.userData.name).toBe('bob');
+    jest.useRealTimers();
+    expect(await AsyncStorage.getItem(guestProgressKey('anon-1'))).toBeNull();
+    jest.useFakeTimers();
+  });
+
+  test('a guest signing out deletes their progress', async () => {
+    jest.useRealTimers();
+    await recordGuestResult('anon-1', { puzzleRating: 1200, completed: true });
+    jest.useFakeTimers();
+    await signInAsGuest('anon-1');
+    await act(async () => { authChanged('SIGNED_OUT', null); });
+    await settle();
+    jest.useRealTimers();
+    expect(await AsyncStorage.getItem(guestProgressKey('anon-1'))).toBeNull();
+    jest.useFakeTimers();
+  });
+
+  test('an account signing out keeps nothing to delete and touches no guest data', async () => {
+    jest.useRealTimers();
+    await recordGuestResult('anon-2', { puzzleRating: 1200, completed: true });
+    jest.useFakeTimers();
+    await act(async () => { authChanged('SIGNED_OUT', null); });
+    await settle();
+    jest.useRealTimers();
+    expect(await AsyncStorage.getItem(guestProgressKey('anon-2'))).not.toBeNull();
+    jest.useFakeTimers();
   });
 });

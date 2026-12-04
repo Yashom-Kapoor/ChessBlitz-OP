@@ -9,7 +9,8 @@ let mockUser: any;
 let mockCurrency = 0;
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: mockNavigate }) }));
-jest.mock('@/context/UserContext', () => ({ useUser: () => ({ userData: mockUser }) }));
+let mockGuest = false;
+jest.mock('@/context/UserContext', () => ({ useUser: () => ({ userData: mockUser, isGuest: mockGuest }) }));
 jest.mock('@/context/ShopContext', () => ({ useShop: () => ({ currency: mockCurrency }) }));
 jest.mock('@/context/ThemeContext', () => ({ useTheme: () => ({ theme: require('@/constants/Themes').Themes.mint }) }));
 jest.mock('@/hooks/useIsTablet', () => ({ useIsTablet: () => false }));
@@ -23,6 +24,7 @@ beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   mockNavigate.mockClear();
   mockCurrency = 1250;
+  mockGuest = false;
   mockUser = { name: 'Alex Parker', leaderboardName: null, avatarUrl: null, overallRating: 1487.6 };
 });
 afterEach(async () => { await act(async () => { root.unmount(); }); });
@@ -34,11 +36,11 @@ test('shows blitz and rounded elo', async () => {
 
 test('prefers the leaderboard nickname and falls back to the name', async () => {
   await act(async () => { root = create(<TopBar />); });
-  expect(texts()).toContain('Hey, Alex Parker!');
+  expect(texts()).toContain('Alex Parker');
   mockUser = { ...mockUser, leaderboardName: 'KnightRider' };
   await act(async () => { root.update(<TopBar />); });
-  expect(texts()).toContain('Hey, KnightRider!');
-  expect(texts()).not.toContain('Hey, Alex Parker!');
+  expect(texts()).toContain('KnightRider');
+  expect(texts()).not.toContain('Alex Parker');
 });
 
 test('tapping the name and photo opens the profile tab', async () => {
@@ -70,6 +72,16 @@ test('follows the Shop theme: the bar is the theme panel and its text the theme 
   await act(async () => { root = create(<TopBar />); });
   const bar = root.root.findByProps({ testID: 'top-bar' });
   expect(bar.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ backgroundColor: Themes.mint.panel })]));
-  const name = root.root.findAllByType(Text).find(t => t.props.children === 'Hey, Alex Parker!');
+  const name = root.root.findAllByType(Text).find(t => t.props.children === 'Alex Parker');
   expect(name?.props.style).toEqual(expect.arrayContaining([expect.arrayContaining([expect.objectContaining({ color: Themes.mint.primaryText })])]));
+});
+
+test('a guest sees their rating but no blitz', async () => {
+  mockGuest = true;
+  mockUser = { ...mockUser, name: 'Guest', overallRating: '32' };
+  await act(async () => { root = create(<TopBar />); });
+  expect(texts()).toContain('Guest');
+  expect(texts()).toContain('32');
+  expect(texts()).not.toContain(1250);
+  expect(root.root.findAllByProps({ accessibilityLabel: '1250 blitz' })).toHaveLength(0);
 });

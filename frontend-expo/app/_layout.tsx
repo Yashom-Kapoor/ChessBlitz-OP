@@ -59,11 +59,11 @@ export default function RootLayout() {
 }
 
 function SessionRoot({ isTablet }: { isTablet: boolean }) {
-  const { authReady, authUserId } = useUser();
+  const { authReady, authUserId, isGuest } = useUser();
   if (!authReady) return null;
   return (
     <ShopProvider>
-      <PuzzleBoardProvider key={authUserId ?? 'signed-out'} userId={authUserId}>
+      <PuzzleBoardProvider key={authUserId ?? 'signed-out'} userId={authUserId} isGuest={isGuest}>
         <ThemedRoot isTablet={isTablet} />
       </PuzzleBoardProvider>
     </ShopProvider>

@@ -17,14 +17,14 @@ export function formatElo(rating: unknown): string {
   return rating !== '' && rating != null && Number.isFinite(value) ? String(Math.round(value)) : '—';
 }
 
-/** Profile greeting at left and live blitz/Elo at right across the main tabs. */
+/** Player's photo and name at left and live blitz/Elo at right across the main tabs. */
 export default function TopBar({ updating = false }: {
   /** A just-solved puzzle is still saving: show spinners instead of blitz and elo that are about to change. */
   updating?: boolean;
 } = {}) {
   const { theme } = useTheme();
   const { currency } = useShop();
-  const { userData } = useUser();
+  const { userData, isGuest } = useUser();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const isTablet = useIsTablet();
@@ -48,15 +48,18 @@ export default function TopBar({ updating = false }: {
         onPress={() => router.navigate('/profile')}
         style={({ pressed }) => [styles.profile, pressed && { opacity: 0.6 }]}>
         <Avatar name={displayName} uri={userData.avatarUrl} size={isTablet ? 56 : 36} />
-        <Text style={[textStyle, styles.name]} numberOfLines={1}>{`Hey, ${displayName}!`}</Text>
+        <Text style={[textStyle, styles.name]} numberOfLines={1}>{displayName}</Text>
       </Pressable>
       <View style={styles.stats}>
-        <View style={styles.stat} accessible
-          accessibilityLabel={updating ? 'Blitz updating' : `${currency} blitz`}>
-          <HomeIcon name="bolt" size={iconSize} color={BLITZ_COLOR} />
-          {updating ? <Spinner testID="top-bar-blitz-updating" color={BLITZ_COLOR} width={valueWidth} />
-            : <Text style={textStyle}>{currency}</Text>}
-        </View>
+        {/* Guests can't earn blitz, so there is no balance to show. */}
+        {!isGuest && (
+          <View style={styles.stat} accessible
+            accessibilityLabel={updating ? 'Blitz updating' : `${currency} blitz`}>
+            <HomeIcon name="bolt" size={iconSize} color={BLITZ_COLOR} />
+            {updating ? <Spinner testID="top-bar-blitz-updating" color={BLITZ_COLOR} width={valueWidth} />
+              : <Text style={textStyle}>{currency}</Text>}
+          </View>
+        )}
         <View style={styles.stat} accessible
           accessibilityLabel={updating ? 'Elo updating' : `Elo ${formatElo(userData.overallRating)}`}>
           <HomeIcon name="knight" size={iconSize} color={theme.primaryText} />

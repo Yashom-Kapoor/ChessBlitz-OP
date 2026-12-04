@@ -8,6 +8,8 @@ import TabPage from '@/components/TabPage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { usePuzzleBoard } from '@/context/PuzzleBoardContext';
 import { useShop } from '@/context/ShopContext';
+import { useUser } from '@/context/UserContext';
+import { readGuestProgress } from '@/utils/guestProgress';
 import { BOARD_REWARD } from '@/api/BoardReward';
 import { BLITZ_COLOR } from '@/constants/Blitz';
 import { useUnlockedThemes } from '@/hooks/useUnlockedThemes';
@@ -36,6 +38,7 @@ export default function PuzzlesScreen() {
   useEffect(() => { ensure?.(); }, [ensure]);
 
   const { loadShop } = useShop();
+  const { authUserId, isGuest } = useUser();
   const [claiming, setClaiming] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
   const claimReward = async () => {
@@ -44,7 +47,7 @@ export default function PuzzlesScreen() {
     setClaimError(null);
     try {
       await puzzleBoard.claim();
-      void loadShop();
+      if (!isGuest) void loadShop();
     } catch {
       setClaimError("Couldn't claim your blitz. Try again!");
     } finally {
@@ -72,13 +75,15 @@ export default function PuzzlesScreen() {
         .then(() => {
           if (!active) return null;
           setRatingsUpdating(false);
+          // A guest's ratings are kept on this device, not on the server.
+          if (isGuest) return authUserId ? readGuestProgress(authUserId).then(progress => progress.themeRatings) : null;
           return getMyRatings();
         })
         .then((data) => { if (active && data) setRatings(data); })
         .catch((error) => console.log('Error loading theme ratings:', error))
         .finally(() => { if (active) setRatingsUpdating(false); });
       return () => { active = false; };
-    }, [])
+    }, [authUserId, isGuest])
   );
 
   const solved = board?.status === 'ready' ? board.completedIds.length : 0;
@@ -103,10 +108,14 @@ export default function PuzzlesScreen() {
               {solved} of 9 solved
             </Text>
             {solved === 9 && !board.claimed && (
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Claim ${BOARD_REWARD} blitz`}
+              <TouchableOpacity accessibilityRole="button"
+                accessibilityLabel={isGuest ? 'Next board' : `Claim ${BOARD_REWARD} blitz`}
                 accessibilityState={{ disabled: claiming, busy: claiming }} disabled={claiming}
                 onPress={claimReward} style={[buttonStyle, localStyles.claimButton]}>
-                {claiming ? <ActivityIndicator testID="claim-spinner" color={WHITE} /> : (
+                {claiming ? <ActivityIndicator testID="claim-spinner" color={WHITE} /> : isGuest ? (
+                  // Guests earn no blitz: a finished board just moves on to the next one.
+                  <Text style={[localStyles.buttonText, { fontSize: isTablet ? 24 : 20 }]}>Next board</Text>
+                ) : (
                   <>
                     <MaterialCommunityIcons name="lightning-bolt" size={isTablet ? 32 : 28} color={BLITZ_COLOR} />
                     <Text style={[localStyles.buttonText, { fontSize: isTablet ? 24 : 20 }]}>
