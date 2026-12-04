@@ -1,21 +1,23 @@
-from flask import Flask, jsonify, redirect, render_template, request, g
 from functools import wraps
-from flask_cors import CORS
-from dotenv import load_dotenv
-from supabase import Client, create_client
-from postgrest import SyncPostgrestClient
-from postgrest.constants import DEFAULT_POSTGREST_CLIENT_HEADERS
-import chess
-import httpx
-import jwt as pyjwt
 import os
-import threading
-import time
 import random
 import string
+import threading
+import time
 import uuid
-import requests
-import chess
+
+import httpx
+import jwt as pyjwt
+from dotenv import load_dotenv
+from flask import Flask, jsonify, redirect, render_template, request, g
+from flask_cors import CORS
+from postgrest import SyncPostgrestClient
+from postgrest.constants import DEFAULT_POSTGREST_CLIENT_HEADERS
+from supabase import Client, create_client
+
+from backend.generate_hints import generate_move, load_examples, openrouter_client
+from backend.hint_records import records_from_puzzle
+from backend.records_api import get_records, records_bp
 
 # ======================== SETUP ========================
 
@@ -33,18 +35,11 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 # instead of paying for a new TLS handshake each time. HTTP/1.1: the pool is shared across threads.
 SUPABASE_HTTP = httpx.Client(timeout=30, follow_redirects=True)
 
-# Load OpenRouter
-OPENROUTER_API_KEY = os.getenv("OPEN_ROUTER_KEY")
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-
 app = Flask(__name__)
 CORS(app)
 
-# Facts records for hints (Ticket 1): GET /puzzles/<id>/records
-try:
-    from backend.records_api import records_bp
-except ImportError:  # running app.py directly
-    from records_api import records_bp
+# Facts records (Puzzles_Mini_Records). Backend code reads them with records_api.get_records();
+# GET /puzzles/<id>/records is a debug-only view that 404s unless DEV_TOOLS=1.
 app.register_blueprint(records_bp)
 # ======================== AUTHORIZATION ========================
 
@@ -311,48 +306,6 @@ def upsert_puzzle_completion(puzzle_id: str, student_id: str, completed: bool, s
 
 def get_student_progress(student_id: str, supabase):
     ...
-
-# -------- HINTS (LLM SUBTEAM) --------
-
-# Handle hints
-def generate_hint_with_openrouter(fen: str, move: str, player: str, model: str = "openai/gpt-4o-mini"):
-    headers = {
-        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-        "Content-Type": "application/json",
-    }
-
-    payload = {
-        "model": model,
-        "temperature": 0.7,
-        "max_tokens": 30,
-        "messages": [
-            {
-                "role": "system",
-                "content": (
-                    "You are a chess tutor. Do not give the best move explicitly. "
-                    "Guide the student toward discovering it themselves with a single hint."
-                    "Be brief (max TWENTY WORDS)"
-                ),
-            },
-            {
-                "role": "user",
-                "content": (
-                    f"In the position: {fen}. "
-                    f"It is {player}'s move. "
-                    f"The best move is {move}. "
-                    f"Provide a subtle but helpful hint."
-                ),
-            },
-        ],
-    }
-
-    response = requests.post(OPENROUTER_URL, headers=headers, json=payload)
-    print(response)
-    if response.status_code != 200:
-        return "No explanation available."
-
-    data = response.json()
-    return data["choices"][0]["message"]["content"]
 
 # -------- TEACHER PROFILE --------
 
@@ -925,33 +878,29 @@ def delete_lesson(lesson_name):
 # Handle hints
 @app.route("/puzzles/<puzzle_id>/hints/<int:move_number>", methods=["GET"])
 def gethint(puzzle_id, move_number):
+    # Existing clients send the ply number, including the opponent's setup move.
+    if move_number < 2 or move_number % 2:
+        return jsonify({"error": "Invalid move number"}), 400
+
     try:
-        puzzle = get_puzzle_by_id(puzzle_id)
+        records = get_records(puzzle_id) if os.getenv("SUPABASE_SERVICE_KEY") else []
+        if not records:
+            puzzle = get_puzzle_by_id(puzzle_id)
+            if not puzzle:
+                return jsonify({"error": "Puzzle not found"}), 404
+            records = records_from_puzzle(puzzle_id, puzzle, [])
 
-        if not puzzle:
-            return jsonify({"error": "Puzzle not found"}), 404
-
-        moves = puzzle["Moves"].split(" ")
-
-        if move_number <= 0 or move_number > len(moves):
+        move_index = move_number // 2
+        if move_index > len(records):
             return jsonify({"error": "Invalid move number"}), 400
 
-        # Recalculate the board position right before the requested move.
-        board = chess.Board(puzzle["FEN"])
-        for uci_move in moves[:move_number - 1]:
-            board.push(chess.Move.from_uci(uci_move))
-
-        uci_move = moves[move_number - 1]
-        move = board.san(chess.Move.from_uci(uci_move))  # Convert to algebraic notation
-        fen = board.fen()
-        player = "white" if board.turn == chess.WHITE else "black"
-
-        hint = generate_hint_with_openrouter(fen, move, player)
-
-        return jsonify({"hint": hint}), 200
-
-    except Exception as e:
+        result = generate_move(records[move_index - 1], load_examples(), openrouter_client())
+        tiers = result["tiers"]
+        return jsonify({"hint": tiers[1], "tiers": tiers, "source": result["source"]})
+    except Exception:
+        app.logger.exception("Could not generate a hint for puzzle %s, ply %d", puzzle_id, move_number)
         return jsonify({"error": "Something went wrong"}), 500
+
 
 # -------- TEACHER PROFILE --------
 

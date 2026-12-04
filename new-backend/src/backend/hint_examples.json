@@ -1,0 +1,103 @@
+{
+  "00AhO": [
+    [
+      "Is the enemy queen safe where it stands?",
+      "Look for a way to cut off the enemy queen's escape.",
+      "Look at what your bishop can do.",
+      "Play Bb7.",
+      "Bb7 attacks the enemy queen. In the puzzle line, it retreats and gets trapped."
+    ],
+    [
+      "Does the enemy queen have room to escape?",
+      "Keep the enemy queen trapped by putting pressure on it again.",
+      "Look at what your rook can do.",
+      "Play Ra8.",
+      "Ra8 attacks the enemy queen again. After Qxa8+, you can take it back with Bxa8."
+    ],
+    [
+      "Take another look at what you can win here.",
+      "When a piece runs out of safe places, look for a way to win it.",
+      "Your bishop is the piece to use.",
+      "Play Bxa8.",
+      "Bxa8 wins the enemy queen and completes the trap."
+    ]
+  ],
+  "00Kia": [
+    [
+      "Look for a way to make the other side respond first.",
+      "Can you set up two threats by starting with check?",
+      "Take a closer look at your queen.",
+      "Play Qe5+.",
+      "Qe5+ gives check and lines up your queen with the enemy queen. Your bishop is between them."
+    ],
+    [
+      "Look for a way to give the other side two problems at once.",
+      "Can you open an attack while giving check?",
+      "Take a closer look at your bishop.",
+      "Play Bd5+.",
+      "Bd5+ gives check and uncovers an attack on the enemy queen. In the puzzle line, you win it next."
+    ],
+    [
+      "What can you win after the reply to your check?",
+      "When the other side answers one threat, look for a way to cash in on the other.",
+      "Your queen is the piece to use.",
+      "Play Qxe1.",
+      "Qxe1 wins the enemy queen."
+    ]
+  ],
+  "01F1N": [
+    [
+      "Which enemy piece could you win if the other side were busy?",
+      "Look for a fork. Can one move attack two things at once?",
+      "Take a closer look at your queen.",
+      "Play Qc4+.",
+      "Qc4+ checks the king and attacks the enemy knight. In the puzzle line, Black blocks the check and you win the knight."
+    ],
+    [
+      "The check was answered. What else can you win?",
+      "A fork can leave one target open after the other is saved.",
+      "Your queen is the piece to use.",
+      "Play Qxd3.",
+      "Qxd3 takes the enemy knight. That is the payoff from the fork."
+    ]
+  ],
+  "04E5q": [
+    [
+      "Look around the enemy king. How can you start an attack?",
+      "Can you draw a defender into a pin so it cannot move freely?",
+      "Take a closer look at your queen.",
+      "Play Qxg7+.",
+      "Qxg7+ gives check. In the puzzle line, the enemy queen captures yours and ends up pinned."
+    ],
+    [
+      "Can every defender really move?",
+      "A pinned defender cannot make a capture that would expose its king.",
+      "Your rook is the piece to use.",
+      "Play Rxf8#.",
+      "Rxf8# is checkmate. The pinned defender cannot take back without exposing its king."
+    ]
+  ],
+  "0cUVg": [
+    [
+      "Look at what is close to the far end of the board.",
+      "Can you get closer to earning a promotion?",
+      "Take a closer look at your pawn.",
+      "Play a7.",
+      "a7 brings your pawn one step from promotion. In the puzzle line, it becomes a queen."
+    ],
+    [
+      "What is keeping you from reaching the last row?",
+      "Look for a check that clears the way for promotion.",
+      "Take a closer look at your knight.",
+      "Play Nd6+.",
+      "Nd6+ gives check. In the puzzle line, the king moves and your pawn can promote next."
+    ],
+    [
+      "What can you gain by reaching the far end of the board?",
+      "Look for a promotion.",
+      "Your pawn is the piece to use.",
+      "Play a8=Q.",
+      "a8=Q promotes your pawn to a queen."
+    ]
+  ]
+}
