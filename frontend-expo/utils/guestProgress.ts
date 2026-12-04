@@ -10,6 +10,8 @@ import type { SavedCompletion } from '@/utils/pendingCompletion';
 export type GuestProgress = {
   rating: number;
   puzzlesCompleted: number;
+  /** How many lessons on the roadmap are finished, in order. */
+  lessonsCompleted: number;
   /** One entry per puzzle theme key in PUZZLE_THEMES. */
   themeRatings: Record<string, number>;
 };
@@ -27,6 +29,7 @@ export function defaultGuestProgress(): GuestProgress {
   return {
     rating: GUEST_START_RATING,
     puzzlesCompleted: 0,
+    lessonsCompleted: 0,
     themeRatings: Object.fromEntries(PUZZLE_THEMES.map(theme => [theme.key, GUEST_START_THEME_RATING])),
   };
 }
@@ -42,6 +45,9 @@ function parseProgress(raw: string | null): GuestProgress {
     if (isRating(saved?.rating)) progress.rating = saved.rating;
     if (Number.isInteger(saved?.puzzlesCompleted) && saved.puzzlesCompleted >= 0) {
       progress.puzzlesCompleted = saved.puzzlesCompleted;
+    }
+    if (Number.isInteger(saved?.lessonsCompleted) && saved.lessonsCompleted >= 0) {
+      progress.lessonsCompleted = saved.lessonsCompleted;
     }
     for (const key of Object.keys(progress.themeRatings)) {
       const value = saved?.themeRatings?.[key];
@@ -79,10 +85,29 @@ export type GuestResult = { puzzleRating: number; themes?: unknown; completed: b
 // One save at a time per player, so two quick results can't overwrite each other.
 const writes = new Map<string, Promise<unknown>>();
 
+function queueWrite<T>(userId: string, write: () => Promise<T>): Promise<T> {
+  const previous = writes.get(userId) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(write);
+  writes.set(userId, next);
+  void next.finally(() => { if (writes.get(userId) === next) writes.delete(userId); }).catch(() => undefined);
+  return next;
+}
+
+/** Saves how many lessons a guest has finished; it only goes up. Returns the saved count. */
+export function recordGuestLessons(userId: string, lessonsCompleted: number): Promise<number> {
+  return queueWrite(userId, async () => {
+    const progress = await readGuestProgress(userId);
+    if (lessonsCompleted > progress.lessonsCompleted) {
+      progress.lessonsCompleted = lessonsCompleted;
+      await AsyncStorage.setItem(guestProgressKey(userId), JSON.stringify(progress));
+    }
+    return progress.lessonsCompleted;
+  });
+}
+
 /** Applies one puzzle result the way the server would, saves it, and returns the new numbers. */
 export function recordGuestResult(userId: string, result: GuestResult): Promise<SavedCompletion> {
-  const previous = writes.get(userId) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(async () => {
+  return queueWrite(userId, async () => {
     const progress = await readGuestProgress(userId);
     const score = result.completed ? 1 : 0;
     progress.rating = Math.round(updateElo(progress.rating, result.puzzleRating, score));
@@ -100,9 +125,6 @@ export function recordGuestResult(userId: string, result: GuestResult): Promise<
     await AsyncStorage.setItem(guestProgressKey(userId), JSON.stringify(progress));
     return { userId, rating: progress.rating, puzzlesCompleted: progress.puzzlesCompleted, themeRatings: changed };
   });
-  writes.set(userId, next);
-  void next.finally(() => { if (writes.get(userId) === next) writes.delete(userId); }).catch(() => undefined);
-  return next;
 }
 
 /** Deletes everything a guest kept on this device: their progress and their Rated board. */

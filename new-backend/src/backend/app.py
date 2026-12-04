@@ -183,7 +183,7 @@ def require_dev(f):
 # -------- USER MANAGEMENT --------
 def get_user_info(supabase):
     res = supabase.table("Users") \
-        .select("name,leaderboard_name,email,username,rating,puzzles_completed,classroom,created_at") \
+        .select("name,leaderboard_name,email,username,rating,puzzles_completed,lessons_completed,classroom,created_at") \
         .maybe_single() \
         .execute()
     return res.data
@@ -546,6 +546,32 @@ def set_leaderboard_name():
     except Exception:
         app.logger.exception("Leaderboard nickname update failed")
         return jsonify({"error": "Could not save your leaderboard nickname. Please try again."}), 500
+
+
+# Save how many lessons the player has finished, in roadmap order. It only ever goes up, so an old
+# screen or a replayed lesson can't lock lessons again.
+@app.route("/users/me/lessons", methods=["PATCH"])
+@require_auth
+@require_account("save your lesson progress")
+def set_lessons_completed():
+    data = request.get_json(silent=True)
+    count = data.get("lessons_completed") if isinstance(data, dict) else None
+    if type(count) is not int or not 0 <= count <= 1000:
+        return jsonify({"error": "Provide lessons_completed as a whole number from 0 to 1000."}), 400
+
+    try:
+        client = get_supabase_with_auth(get_bearer_token(request))
+        current = client.table("Users").select("lessons_completed").eq("user_id", g.user_id).maybe_single().execute()
+        if not current or not current.data:
+            return jsonify({"error": "Your profile could not be found."}), 404
+        saved = current.data.get("lessons_completed") or 0
+        if count > saved:
+            client.table("Users").update({"lessons_completed": count}).eq("user_id", g.user_id).execute()
+            saved = count
+        return jsonify({"lessons_completed": saved}), 200
+    except Exception:
+        app.logger.exception("Lesson progress update failed")
+        return jsonify({"error": "Could not save your lesson progress. Please try again."}), 500
 
 
 # Get the user's per-theme puzzle ratings (one row from "Ratings"; {} if they have none yet)

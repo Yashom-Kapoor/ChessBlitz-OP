@@ -10,6 +10,7 @@ import LessonBubble from "@/components/lessons/LessonBubble";
 import { loadAllLessons } from "@/components/lessons/Lessons";
 import TabPage from "@/components/TabPage";
 import { useIsTablet } from '@/hooks/useIsTablet';
+import { useUser } from '@/context/UserContext';
 
 type LessonData = {
   id: number
@@ -33,7 +34,8 @@ export default function LessonScreen() {
   const router = useRouter();
 
   const [lessonBubble, setLessonBubble] = useState<number>(-1);
-  const [completedLessons, setCompletedLessons] = useState<number>(0);
+  const { userData, saveLessonProgress } = useUser();
+  const completedLessons = userData.lessonsCompleted;
 
   useEffect(() => {
     const fetchLessons = async () => {
@@ -57,13 +59,13 @@ export default function LessonScreen() {
 
   useFocusEffect(
     React.useCallback(() => {
-      const completed = (global.lessonCompleted as any);
-      if (completed) {
-        setCompletedLessons(prev => Math.max(prev, parseInt(completed)));
+      const completed = parseInt(String(global.lessonCompleted ?? ''), 10);
+      if (global.lessonCompleted) {
+        if (Number.isInteger(completed)) void saveLessonProgress(completed);
         // Clear the param
         router.setParams({ lessonCompleted: undefined });
       }
-    }, [global.lessonCompleted])
+    }, [global.lessonCompleted, saveLessonProgress])
   );
 
   const styles = GlobalStyle(theme, isTablet);
