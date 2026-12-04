@@ -49,7 +49,10 @@ jest.mock('@/api/SupabaseClient', () => ({
     },
 }));
 jest.mock('@/api/PostCompleted', () => ({ postCompletedPuzzle: async () => {} }));
-jest.mock('@/api/GetHint', () => ({ fetchHint: jest.fn(async () => 'LLM hint') }));
+jest.mock('@/api/GetHint', () => ({
+    fetchHint: jest.fn(async () => 'LLM hint'),
+    fetchHintTiers: jest.fn(async () => ['LLM hint']),
+}));
 
 // The retry prompt uses Reanimated layout animations this mock does not implement.
 // The screen still mounts it; these tests assert the hint bubble and the board.

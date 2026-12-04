@@ -15,9 +15,8 @@ from postgrest import SyncPostgrestClient
 from postgrest.constants import DEFAULT_POSTGREST_CLIENT_HEADERS
 from supabase import Client, create_client
 
-from backend.generate_hints import generate_move, load_examples, openrouter_client
-from backend.hint_records import records_from_puzzle
-from backend.records_api import get_records, records_bp
+from backend.hint_cache import HintCache, InvalidMove, prefetch_enabled
+from backend.records_api import records_bp
 
 # ======================== SETUP ========================
 
@@ -670,6 +669,7 @@ def random_puzzle_route():
 
     if not puzzle:
         return jsonify({"error": "No puzzles found for this theme." if themes else "No puzzles found"}), 404
+    prefetch_hints(puzzle)
 
     return jsonify({
         "puzzleid": puzzle["PuzzleId"],
@@ -708,6 +708,8 @@ def random_puzzle_set_route():
 
     if len(puzzles) != 9:
         return jsonify({"error": "Not enough puzzles available for this theme."}), 404
+    for puzzle in puzzles:   # in play order, so the first puzzle's hints are ready first
+        prefetch_hints(puzzle)
     return jsonify([{
         "puzzleid": puzzle["PuzzleId"], "fen": puzzle["FEN"], "moves": puzzle["Moves"],
         "rating": puzzle["Rating"], "themes": puzzle["Themes"],
@@ -724,6 +726,7 @@ def get_puzzle_route(puzzle_id):
 
     if not puzzle:
         return jsonify({"error": "Puzzle not found"}), 404
+    prefetch_hints(puzzle)
 
     # Same lowercase shape as /puzzles/random/ — the app reads these keys.
     return jsonify({
@@ -903,6 +906,21 @@ def delete_lesson(lesson_name):
 
 # -------- HINTS (LLM SUBTEAM) --------
 
+# Records and hints are filled in on demand: the puzzle routes start a background job for each
+# puzzle they hand out, and the hint route reads what it stored. See backend/hint_cache.py.
+hint_cache = HintCache(get_puzzle_by_id)
+
+
+def prefetch_hints(puzzle: dict) -> None:
+    """Start building this puzzle's records and hints in the background. Never fails the request."""
+    if not prefetch_enabled():
+        return
+    try:
+        hint_cache.warm(puzzle["PuzzleId"], puzzle)
+    except Exception:
+        app.logger.exception("Could not start hint generation for %s", puzzle.get("PuzzleId"))
+
+
 # Handle hints
 @app.route("/puzzles/<puzzle_id>/hints/<int:move_number>", methods=["GET"])
 def gethint(puzzle_id, move_number):
@@ -911,23 +929,18 @@ def gethint(puzzle_id, move_number):
         return jsonify({"error": "Invalid move number"}), 400
 
     try:
-        records = get_records(puzzle_id) if os.getenv("SUPABASE_SERVICE_KEY") else []
-        if not records:
-            puzzle = get_puzzle_by_id(puzzle_id)
-            if not puzzle:
-                return jsonify({"error": "Puzzle not found"}), 404
-            records = records_from_puzzle(puzzle_id, puzzle, [])
-
-        move_index = move_number // 2
-        if move_index > len(records):
-            return jsonify({"error": "Invalid move number"}), 400
-
-        result = generate_move(records[move_index - 1], load_examples(), openrouter_client())
-        tiers = result["tiers"]
-        return jsonify({"hint": tiers[1], "tiers": tiers, "source": result["source"]})
+        result = hint_cache.get_hint(puzzle_id, move_number // 2)
+    except InvalidMove:
+        return jsonify({"error": "Invalid move number"}), 400
+    except LookupError:
+        return jsonify({"error": "Puzzle not found"}), 404
     except Exception:
-        app.logger.exception("Could not generate a hint for puzzle %s, ply %d", puzzle_id, move_number)
+        app.logger.exception("Could not get a hint for puzzle %s, ply %d", puzzle_id, move_number)
         return jsonify({"error": "Something went wrong"}), 500
+
+    tiers = result["tiers"]
+    return jsonify({"hint": tiers[1], "tiers": tiers, "source": result["source"],
+                    "cached": result["cached"]})
 
 
 # -------- TEACHER PROFILE --------

@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, jest, test } from '@jest/globals';
-jest.mock('@/api/GetHint', () => ({ fetchHint: jest.fn(async () => 'LLM hint') }));
+jest.mock('@/api/GetHint', () => ({
+    fetchHintTiers: jest.fn(async () => ['Look again.', 'Look for checkmate.', 'Look at your queen.', 'Play Qxf7#.', 'Qxf7# is checkmate.']),
+}));
 
 import { Chess } from 'chess.js';
-import { fetchHint } from '@/api/GetHint';
+import { fetchHintTiers } from '@/api/GetHint';
 import { TIERED_HINT_PUZZLES, getHintTiers } from '@/api/GetHintTiers';
 import { hintButtonLabel, initialHintState, revealNext, revealedHints, withTiers } from '@/utils/hintTiers';
 
@@ -18,7 +20,7 @@ const PUZZLES = [
 
 describe('placeholder hints for the five puzzles', () => {
     afterEach(() => {
-        jest.mocked(fetchHint).mockClear();
+        jest.mocked(fetchHintTiers).mockClear();
     });
 
     test('exactly the five puzzles use tiered hints', () => {
@@ -64,11 +66,12 @@ describe('placeholder hints for the five puzzles', () => {
 
         // No hints past the end of the puzzle.
         expect(await getHintTiers(id, playerMoves + 1)).toEqual([]);
-        expect(fetchHint).not.toHaveBeenCalled();
+        expect(fetchHintTiers).not.toHaveBeenCalled();
     });
 
-    test('other puzzles still get their single hint from the old endpoint', async () => {
-        expect(await getHintTiers('zzzzz', 2)).toEqual(['LLM hint']);
-        expect(fetchHint).toHaveBeenCalledWith('zzzzz', 4);
+    test('other puzzles get every generated tier from the backend', async () => {
+        expect(await getHintTiers('zzzzz', 2)).toEqual(
+            ['Look again.', 'Look for checkmate.', 'Look at your queen.', 'Play Qxf7#.', 'Qxf7# is checkmate.']);
+        expect(fetchHintTiers).toHaveBeenCalledWith('zzzzz', 4);
     });
 });

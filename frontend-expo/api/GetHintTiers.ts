@@ -1,4 +1,4 @@
-import { fetchHint } from '@/api/GetHint';
+import { fetchHintTiers } from '@/api/GetHint';
 
 import hints00AhO from '@/data/hints/00AhO.json';
 import hints00Kia from '@/data/hints/00Kia.json';
@@ -56,8 +56,7 @@ export async function getHintTiers(puzzleId: string, moveIndex: number): Promise
         return loadLocal(local, moveIndex);
     }
 
-    // Every other puzzle keeps its old single hint, shown as one tier. The ply number is
+    // Every other puzzle gets its generated tiers from the backend. The ply number is
     // 2 * moveIndex because the opponent's setup move comes first.
-    const hint = await fetchHint(puzzleId, 2 * moveIndex);
-    return [hint];
+    return fetchHintTiers(puzzleId, 2 * moveIndex);
 }

@@ -37,6 +37,10 @@ A connection error means it isn't up. (`Server: AirTunes` means macOS AirPlay ha
 | `OPEN_ROUTER_KEY` | OpenRouter key, for AI hint generation |
 | `PORT` | Optional, defaults to `5050`; use `5050` to match the app |
 | `DEV_TOOLS` | Optional. `1` enables the dev console at `/dev` and its endpoints; anything else makes them 404 |
+| `HINT_ENGINES` | Optional, default `2`. Stockfish processes (and background hint jobs) at once |
+| `HINT_WAIT_SECONDS` | Optional, default `3`. How long a hint tap waits for a puzzle's hints to finish before getting template hints |
+| `HINT_PREFETCH` | Optional. `0` stops the puzzle routes from starting hint generation in the background |
+| `STOCKFISH_PATH` | Optional. Stockfish binary, if it isn't `stockfish` on `PATH` |
 
 > Note the name is `OPEN_ROUTER_KEY`, not `OPENROUTER_API_KEY`. Easy to get wrong.
 
@@ -56,8 +60,40 @@ The second command checks the templates locally with no network calls. Omitting 
 runs the five demos. Dry-run output includes the cleaned references for side-by-side review.
 
 Apply [sql/hints.sql](sql/hints.sql) before using save mode. A run without `--dry-run`
-upserts one row per player move with the service-role key. The GET hint route generates
-hints on demand and returns the Concept hint in `hint` alongside the full `tiers` list.
+upserts one row per player move with the service-role key.
+
+### On demand (the backend does this by itself)
+
+You don't have to run the scripts first. The backend fills in records and hints as puzzles get
+played ([src/backend/hint_cache.py](src/backend/hint_cache.py)):
+
+1. When `/puzzles/random/`, `/puzzles/random-set/` or `/puzzles/<id>/` hands out a puzzle, a
+   background job starts for it, unless its hints are already stored.
+2. The job builds the puzzle's facts records with Stockfish if it has none (saved to
+   `Puzzles_Mini_Records`), then generates five hint tiers per player move (saved to `hints`).
+3. `GET /puzzles/<id>/hints/<ply>` answers from memory or the `hints` table. If the job is still
+   running it waits up to `HINT_WAIT_SECONDS`, then returns template hints, which are correct but
+   plain and are not stored, so the real ones show up on a later tap.
+
+The response is `{"hint": <tier 2>, "tiers": [5], "source": "llm" | "template", "cached": bool}`.
+
+It writes the same tables, in the same format, as `facts/build_all_records.py` and
+`generate_hints.py`, and skips anything they already filled in, so the batch scripts are still
+the way to fill in everything ahead of time.
+
+Only full-quality results are stored: records analyzed by Stockfish, and hints from those records
+whose LLM call went through. So:
+
+| Missing | What happens |
+|---|---|
+| `SUPABASE_SERVICE_KEY` | Works, but results live only in the backend's memory until it restarts |
+| Stockfish | Hints come from records without engine analysis; they're kept in memory, not stored |
+| `OPEN_ROUTER_KEY`, or OpenRouter is down | Template hints; nothing stored, so it's retried next time |
+| The SQL hasn't been run | Same as no service key (errors are logged) |
+
+Needs `brew install stockfish` (or `STOCKFISH_PATH`) on the machine running the backend, plus
+[sql/puzzles_mini_records.sql](sql/puzzles_mini_records.sql) and [sql/hints.sql](sql/hints.sql)
+run once in Supabase.
 
 ## How auth works
 

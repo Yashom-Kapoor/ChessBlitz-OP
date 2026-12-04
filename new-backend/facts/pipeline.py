@@ -14,8 +14,14 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-import engine
-from records import SCHEMA_VERSION, build_base_records, validate_records
+# Works both as `facts.pipeline` (imported by the backend) and as a plain script module
+# (build_all_records.py, run from inside facts/).
+try:
+    from . import engine
+    from .records import SCHEMA_VERSION, build_base_records, validate_records
+except ImportError:
+    import engine
+    from records import SCHEMA_VERSION, build_base_records, validate_records
 
 RECORDS_TABLE = "Puzzles_Mini_Records"
 STATUS_TABLE = "Puzzles_Mini_Records_Status"

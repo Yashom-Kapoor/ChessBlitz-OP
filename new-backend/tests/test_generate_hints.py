@@ -2,10 +2,16 @@ import json
 import unittest
 from unittest.mock import Mock, patch
 
+from backend import hint_cache as hint_cache_module
 from backend.generate_hints import generate_move, load_examples, select_examples
+from backend.hint_cache import HintCache
 from backend.hint_validation import HintValidator
 from generate_hints import main, offline_records
 from test_classroom_membership import backend as api
+
+def missing_stockfish():
+    raise FileNotFoundError("no Stockfish in tests")
+
 
 EXAMPLES = load_examples()
 DEMO_RECORDS = offline_records(list(EXAMPLES))
@@ -89,31 +95,35 @@ class HintGeneratorTests(unittest.TestCase):
             "Qxf7# is checkmate.",
         ]
         ask = Mock(return_value=json.dumps(tiers))
+        cache = HintCache(lambda pid: puzzle, engines=1, engine_factory=missing_stockfish,
+                          ask_factory=lambda: ask)
         client = api.app.test_client()
         with (
-            patch.object(api, "get_records", return_value=[]) as read,
-            patch.dict("os.environ", {"SUPABASE_SERVICE_KEY": "test-key"}),
-            patch.object(api, "get_puzzle_by_id", return_value=puzzle),
-            patch.object(api, "openrouter_client", return_value=ask),
+            patch.object(api, "hint_cache", cache),
+            patch.dict("os.environ", {"SUPABASE_URL": "", "SUPABASE_SERVICE_KEY": ""}),
             patch("generate_hints.save_hints") as save,
         ):
             response = client.get("/puzzles/00qqD/hints/2")
             self.assertEqual(response.status_code, 200)
-            self.assertEqual(response.get_json(), {"hint": tiers[1], "tiers": tiers, "source": "llm"})
+            self.assertEqual(response.get_json(),
+                             {"hint": tiers[1], "tiers": tiers, "source": "llm", "cached": True})
             self.assertEqual(ask.call_args.args[0]["record"]["move_index"], 1)
-            read.assert_called_once_with("00qqD")
             self.assertEqual(ask.call_args.args[0]["record"]["outcome"]["checkmate"], True)
             self.assertEqual(client.get("/puzzles/00qqD/hints/1").status_code, 400)
             self.assertEqual(client.get("/puzzles/00qqD/hints/4").status_code, 400)
-            ask.assert_called_once()
+            self.assertEqual(client.get("/puzzles/00qqD/hints/2").get_json()["tiers"], tiers)
+            ask.assert_called_once()   # the repeat came from the cache
             save.assert_not_called()
 
     def test_get_hint_prefers_stored_records(self):
+        lookup = Mock()
+        cache = HintCache(lookup, engines=1, engine_factory=missing_stockfish, ask_factory=lambda: None)
         with (
-            patch.dict("os.environ", {"SUPABASE_SERVICE_KEY": "test-key"}),
-            patch.object(api, "get_records", return_value=DEMO_RECORDS["00AhO"]),
-            patch.object(api, "get_puzzle_by_id") as lookup,
-            patch.object(api, "openrouter_client", return_value=None),
+            patch.object(api, "hint_cache", cache),
+            patch.dict("os.environ", {"SUPABASE_URL": "https://example.supabase.co",
+                                      "SUPABASE_SERVICE_KEY": "test-key"}),
+            patch.object(hint_cache_module, "get_records", return_value=DEMO_RECORDS["00AhO"]),
+            patch.object(cache, "_read_stored", return_value={}),
         ):
             response = api.app.test_client().get("/puzzles/00AhO/hints/4")
             self.assertEqual(response.status_code, 200)

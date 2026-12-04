@@ -15,7 +15,13 @@ export const WRONG_MOVE_SOURCE: 'mock' | 'live' = 'mock';
 export const WRONG_MOVE_TIMEOUT_MS = 2500;
 
 /**
- * Show the "BEST: <move>" solution readout on puzzle screens.
+ * Give up on a hint after this long. The backend waits up to 3s (HINT_WAIT_SECONDS) for a puzzle's
+ * hints to finish generating before it answers with template hints, so this leaves room for that.
+ */
+export const HINT_TIMEOUT_MS = 6000;
+
+/**
+ * Show the "BEST: <move>"solution readout on puzzle screens.
  *
  * Off by default, even in development, so testers see what players see. It is also ANDed with
  * `__DEV__` in PuzzleDevHUD, so it can never appear in a release build even if left on.
