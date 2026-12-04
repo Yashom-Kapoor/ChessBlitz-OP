@@ -1,4 +1,4 @@
-import { fetchHintTiers } from '@/api/GetHint';
+import { fetchHintTiers, type HintTiersResult } from '@/api/GetHint';
 
 import hints00AhO from '@/data/hints/00AhO.json';
 import hints00Kia from '@/data/hints/00Kia.json';
@@ -51,9 +51,18 @@ function loadLocal(file: HintFile, moveIndex: number): string[] {
  * @param moveIndex Which player move, starting at 1 (matches `move_index` in the facts records).
  */
 export async function getHintTiers(puzzleId: string, moveIndex: number): Promise<string[]> {
+    return (await loadHintTiers(puzzleId, moveIndex)).tiers;
+}
+
+/**
+ * Like getHintTiers, plus whether the tiers are provisional: template hints the backend sent
+ * while this puzzle's real hints were still being generated. The screen asks again on the next
+ * tap when they are.
+ */
+export async function loadHintTiers(puzzleId: string, moveIndex: number): Promise<HintTiersResult> {
     const local = LOCAL_HINTS[puzzleId];
     if (local) {
-        return loadLocal(local, moveIndex);
+        return { tiers: loadLocal(local, moveIndex), provisional: false };
     }
 
     // Every other puzzle gets its generated tiers from the backend. The ply number is

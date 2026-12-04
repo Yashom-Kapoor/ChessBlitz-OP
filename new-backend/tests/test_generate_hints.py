@@ -3,7 +3,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from backend import hint_cache as hint_cache_module
-from backend.generate_hints import generate_move, load_examples, select_examples
+from backend.generate_hints import (generate_move, load_examples, reflection_template, select_examples,
+                                    template_hints)
 from backend.hint_cache import HintCache
 from backend.hint_validation import HintValidator
 from generate_hints import main, offline_records
@@ -75,6 +76,30 @@ class HintGeneratorTests(unittest.TestCase):
         result = generate_move(record, EXAMPLES, ask)
         self.assertEqual(result["source"], "template")
         self.assertEqual(len(result["fallback"]), 5)
+
+    def test_vague_reflections_fail(self):
+        validator = HintValidator(DEMO_RECORDS["00Kia"][0])
+        for hint in ("What changes if you look for a new plan?", "Look again at your position.",
+                     "Look again at your last move.", "Look again at your pieces and the enemy's."):
+            with self.subTest(hint=hint):
+                self.assertIn("vague reflection", validator.check(1, hint))
+        self.assertEqual([], validator.check(2, "Look again for a check."))   # tier 1 only
+
+    def test_template_reflection_points_at_something(self):
+        expected = {
+            ("00AhO", 1): "Is the enemy queen safe where it stands?",
+            ("00Kia", 1): "Is the enemy queen safe where it stands?",
+            ("04E5q", 2): "How safe is the enemy king right now?",
+        }
+        for puzzle_id, records in DEMO_RECORDS.items():
+            for record in records:
+                validator = HintValidator(record)
+                text = reflection_template(record, validator)
+                with self.subTest(puzzle_id=puzzle_id, move=record["move_index"], text=text):
+                    self.assertEqual([], validator.check(1, text))
+                    self.assertEqual(text, template_hints(record, validator)[0])
+                    if (puzzle_id, record["move_index"]) in expected:
+                        self.assertEqual(text, expected[puzzle_id, record["move_index"]])
 
     def test_dry_run_does_not_save(self):
         with patch("generate_hints.save_hints") as save, patch("builtins.print"):

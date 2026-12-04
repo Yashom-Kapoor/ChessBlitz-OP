@@ -15,6 +15,11 @@ export type HintState = {
     tiers: string[] | null;
     /** How many tiers are on screen. */
     revealed: number;
+    /**
+     * The tiers are stand-in template hints (the backend was still generating the real ones), so
+     * the next tap should load them again.
+     */
+    provisional?: boolean;
 };
 
 export const NO_MORE_HINTS_MESSAGE = "That's all the hints for this move.";
@@ -24,10 +29,15 @@ export function initialHintState(moveIndex: number): HintState {
     return { moveIndex, tiers: null, revealed: 0 };
 }
 
-/** Store loaded tiers. Already-revealed tiers stay revealed. */
-export function withTiers(state: HintState, tiers: string[]): HintState {
+/** Store loaded tiers. Already-revealed tiers stay revealed (and show the new text). */
+export function withTiers(state: HintState, tiers: string[], provisional = false): HintState {
     const clean = tiers.filter((t) => typeof t === 'string' && t.trim().length > 0);
-    return { ...state, tiers: clean, revealed: Math.min(state.revealed, clean.length) };
+    return { ...state, tiers: clean, revealed: Math.min(state.revealed, clean.length), provisional };
+}
+
+/** True when the next tap should (re)load tiers: never loaded yet, or only stand-ins so far. */
+export function needsTiers(state: HintState): boolean {
+    return state.tiers === null || state.provisional === true;
 }
 
 /** Reveal one more tier. Returns the same object when there is nothing left to reveal. */

@@ -19,7 +19,15 @@ URL = "https://openrouter.ai/api/v1/chat/completions"
 LOG = logging.getLogger(__name__)
 RULES = """You are a chess tutor writing five hints for a child. Use short sentences and simple words.
 Return only a JSON list of exactly five nonempty strings in this order:
-1. Reflection: ask the player to look again. Do not reveal their moving piece, any square, or any move.
+1. Reflection: one short question that points the player at one concrete thing to notice: an enemy
+   piece that is loose, attacked or trapped, how safe the enemy king is, or a pawn close to the far
+   end of the board. Call enemy pieces the enemy's. Never name a square (no "c6", no "a8"), never
+   mention any of the player's own pieces, and never reveal a move. Never write a vague line such as
+   "Look again", "your position", "your last move" or "a new plan": the player has not moved yet,
+   and a vague hint does not help. Pick what fits this record's facts and outcome, for example: a
+   piece won -> "Is the enemy queen safe where it stands?"; checkmate -> "Where can the enemy king
+   run to?"; promotion -> "What is close to the far end of the board?"; a trap -> "Does the enemy
+   queen have room to escape?". Write your own words; don't reuse one sentence for every move.
 2. Concept: suggest a tactical idea. Do not reveal their moving piece, any square, or any move.
 3. Piece: name their moving piece. Do not reveal any square or tell them what to do with the piece.
 4. Move: give the exact move_san.
@@ -29,6 +37,37 @@ teaching_themes when the theme applies to this move or its role in the line. A t
 the puzzle as a whole. Refer to a piece or square only if it appears in the move or solution line.
 In tiers 1–2, naming an enemy piece is allowed when you explicitly identify it as the enemy's.
 Do not invent threats or claim a reply is forced. Use the solution line for what happens next."""
+
+
+def _first_win(record: dict) -> str | None:
+    """The first enemy piece the player captures along the solution line, e.g. "rook"."""
+    board = chess.Board(record["fen"])
+    for i, san in enumerate(record["solution_line"]):
+        move = board.parse_san(san)
+        if i % 2 == 0 and board.is_capture(move):
+            if board.is_en_passant(move):
+                return "pawn"
+            return chess.piece_name(board.piece_at(move.to_square).piece_type)
+        board.push(move)
+    return None
+
+
+def reflection_template(record: dict, validator: HintValidator) -> str:
+    """Tier 1 from the facts: point at the one thing to notice, without giving the move away."""
+    outcome = record["outcome"]
+    won = _first_win(record)
+    candidates = []
+    if record["is_checkmate"] or outcome.get("checkmate"):
+        candidates.append("How safe is the enemy king right now?")
+    if won and won != "king":
+        candidates.append(f"Is the enemy {won} safe where it stands?")
+    if record["is_check"]:
+        candidates.append("How safe is the enemy king right now?")
+    if validator.move.promotion or outcome.get("promotion"):
+        candidates.append("What is close to the far end of the board?")
+    candidates.append("What is the enemy threatening right now?")
+    # Every candidate is checked like an LLM hint would be; the last one names no piece or square.
+    return next(text for text in candidates if not validator.check(1, text))
 
 
 def template_hints(record: dict, validator: HintValidator) -> list[str]:
@@ -60,7 +99,7 @@ def template_hints(record: dict, validator: HintValidator) -> list[str]:
         idea = "Consider a quiet move. What could it set up?"
         reason = f"{san} is a quiet move. It neither captures nor gives check."
     return [
-        "What changes if you look for a new plan?",
+        reflection_template(record, validator),
         idea,
         f"Take a closer look at your {record['moving_piece']}.",
         f"Play {san}.",

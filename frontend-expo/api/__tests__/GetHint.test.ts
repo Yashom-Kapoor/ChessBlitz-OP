@@ -27,7 +27,7 @@ function respond(body: unknown, ok = true, status = 200) {
 
 test('returns every tier for a move', async () => {
   respond({ hint: TIERS[1], tiers: TIERS, source: 'llm', cached: true });
-  await expect(fetchHintTiers('00qqD', 2)).resolves.toEqual(TIERS);
+  await expect(fetchHintTiers('00qqD', 2)).resolves.toEqual({ tiers: TIERS, provisional: false });
   expect(mockFetch).toHaveBeenCalledWith('http://192.168.1.50:5050/puzzles/00qqD/hints/2', expect.objectContaining({
     headers: { Authorization: 'Bearer token' },
   }));
@@ -35,7 +35,15 @@ test('returns every tier for a move', async () => {
 
 test('falls back to the single hint when there are no tiers', async () => {
   respond({ hint: 'Look for checkmate.' });
-  await expect(fetchHintTiers('00qqD', 2)).resolves.toEqual(['Look for checkmate.']);
+  await expect(fetchHintTiers('00qqD', 2)).resolves.toEqual({ tiers: ['Look for checkmate.'], provisional: false });
+});
+
+test('marks stand-in template hints as provisional', async () => {
+  respond({ hint: TIERS[1], tiers: TIERS, source: 'template', cached: false });
+  await expect(fetchHintTiers('00qqD', 2)).resolves.toEqual({ tiers: TIERS, provisional: true });
+  // Stored template hints (e.g. from the batch script) are final.
+  respond({ hint: TIERS[1], tiers: TIERS, source: 'template', cached: true });
+  await expect(fetchHintTiers('00qqD', 2)).resolves.toEqual({ tiers: TIERS, provisional: false });
 });
 
 test('fetchHint returns the single hint', async () => {

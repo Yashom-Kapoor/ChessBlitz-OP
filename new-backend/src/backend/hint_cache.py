@@ -33,15 +33,17 @@ import logging
 import os
 import queue
 import threading
+import time
 from concurrent.futures import Future, TimeoutError as FutureTimeout
 from contextlib import contextmanager
-from typing import Callable
+from datetime import datetime, timezone
+from typing import Callable, Iterator
 
 import chess.engine
 
 from facts import engine as facts_engine
-from facts.pipeline import SupabaseStore, build_records, status_for
-from facts.records import PuzzleDataError, build_base_records
+from facts.pipeline import SupabaseStore, status_for
+from facts.records import PuzzleDataError, build_base_records, validate_records
 
 from .generate_hints import generate_move, load_examples, openrouter_client, template_hints
 from .hint_validation import HintValidator
@@ -50,6 +52,7 @@ from .records_api import (get_records, normalize_themes, service_client, teachin
 
 LOG = logging.getLogger(__name__)
 
+POLL_SECONDS = 0.1
 HINTS_TABLE = "hints"
 PUZZLES_MINI_TABLE = "Puzzles_Mini"
 LLM_FAILED = "LLM call failed"
@@ -251,12 +254,19 @@ class HintCache:
 
         fut = self.warm(puzzle_id, urgent=True)
         if fut is not None:
-            try:
-                fut.result(timeout=self.wait_seconds)
-            except FutureTimeout:
-                pass
-            except Exception:  # noqa: BLE001 - logged by the job; fall back to templates below
-                pass
+            # Wait for THIS move's hint, not the whole puzzle: the job stores each move's hints as
+            # soon as they're made, so move 1 is usually ready well before the last move.
+            deadline = time.monotonic() + self.wait_seconds
+            while not fut.done() and (puzzle_id, move_index) not in self.hints:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                try:
+                    fut.result(timeout=min(POLL_SECONDS, remaining))
+                except FutureTimeout:
+                    pass
+                except Exception:  # noqa: BLE001 - logged by the job; fall back to templates below
+                    break
             hit = self._cached(puzzle_id, move_index)
             if hit:
                 return hit
@@ -334,14 +344,13 @@ class HintCache:
             self.complete.add(puzzle_id)   # e.g. after a restart: everything is already stored
             return
 
-        records, analyzed = self._records(puzzle_id, puzzle)
-        if not records:
-            return
-
-        missing = [r for r in records if (puzzle_id, r["move_index"]) not in self.hints]
-        ask = self.ask_factory() if missing else None
-        all_stored = True
-        for record in missing:
+        ask = None
+        all_stored, any_record = True, False
+        for record, analyzed in self._records(puzzle_id, puzzle):
+            any_record = True
+            if (puzzle_id, record["move_index"]) in self.hints:
+                continue
+            ask = ask or self.ask_factory()
             result = generate_move(record, load_examples(), ask)
             llm_failed = any(str(reason).startswith(LLM_FAILED) for reason in result["fallback"].values())
             if llm_failed:
@@ -357,46 +366,59 @@ class HintCache:
             else:
                 all_stored = False
 
-        if all_stored:
+        if all_stored and any_record:
             self.complete.add(puzzle_id)
 
-    def _records(self, puzzle_id: str, puzzle: dict | None) -> tuple[list[dict], bool]:
-        """(API-shape records, whether they include Stockfish analysis)."""
+    def _records(self, puzzle_id: str, puzzle: dict | None) -> Iterator[tuple[dict, bool]]:
+        """Yields (API-shape record, whether it has Stockfish analysis), one player move at a time.
+
+        When the records have to be built, each move is analyzed right before it's yielded, so its
+        hints get made before Stockfish starts on the next move: move 1's hints are ready after
+        one analysis instead of all of them. The records are stored once every move is done."""
         with self.lock:
-            if puzzle_id in self.records:
-                return self.records[puzzle_id], True
-        records = self._stored_records(puzzle_id)
-        if records:
+            cached = self.records.get(puzzle_id)
+        cached = cached or self._stored_records(puzzle_id)
+        if cached:
             with self.lock:
-                self.records[puzzle_id] = records
-            return records, True
+                self.records[puzzle_id] = cached
+            for record in cached:
+                yield record, True
+            return
 
         puzzle = puzzle or self.load_puzzle(puzzle_id)
         if not puzzle:
             LOG.warning("Hint job: puzzle %s not found", puzzle_id)
-            return [], False
-        source = {"puzzle_id": puzzle_id, "fen": puzzle.get("FEN"), "moves": puzzle.get("Moves")}
+            return
         try:
-            with self.pool.analyzer() as analyzer:
-                rows, flags = build_records(source, analyzer)
+            rows = build_base_records(puzzle_id, puzzle.get("FEN"), puzzle.get("Moves"))
         except PuzzleDataError:
             LOG.warning("Hint job: puzzle %s has bad data", puzzle_id, exc_info=True)
-            return [], False
-        analyzed = analyzer is not None
+            return
+        facts_engine.fill_outcomes(rows)
+        themes, teaching = normalize_themes(puzzle.get("Themes")), self._teaching_themes(puzzle_id)
 
-        if analyzed and can_store():
-            status, message = status_for(flags)
+        records = []
+        with self.pool.analyzer() as analyzer:
+            for row in rows:
+                if analyzer is not None:
+                    row["engine"] = analyzer.engine_field(row["fen"], row["move_san"])
+                records.append(to_api_record(row, themes, teaching))
+                yield records[-1], analyzer is not None
+        if analyzer is None:
+            return   # no engine analysis: neither kept nor stored, so it's redone with Stockfish
+
+        with self.lock:
+            self.records[puzzle_id] = records
+        if can_store():
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            for row in rows:
+                row["generated_at"] = now
+            validate_records(rows)
+            status, message = status_for([f for row in rows for f in facts_engine.flags_for(row)])
             try:
                 SupabaseStore(service_client()).save_records(puzzle_id, rows, status, message)
             except Exception:  # noqa: BLE001 - e.g. the puzzle isn't in Puzzles_Mini (foreign key)
                 LOG.exception("Could not store records for %s; using them unstored", puzzle_id)
-
-        records = [to_api_record(r, normalize_themes(puzzle.get("Themes")), self._teaching_themes(puzzle_id))
-                   for r in rows]
-        if analyzed:
-            with self.lock:
-                self.records[puzzle_id] = records
-        return records, analyzed
 
     def _teaching_themes(self, puzzle_id: str) -> list[str]:
         if not can_store():

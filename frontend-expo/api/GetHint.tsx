@@ -9,7 +9,18 @@ import { HINT_TIMEOUT_MS } from "@/constants/hints";
  * The backend answers from its cache, or with template hints if a puzzle's real hints are still
  * being generated, so this is normally quick. It gives up after HINT_TIMEOUT_MS.
  */
-async function requestHint(puzzleId: string, moveNumber: number): Promise<{ hint?: unknown; tiers?: unknown }> {
+type HintResponse = { hint?: unknown; tiers?: unknown; source?: unknown; cached?: unknown };
+
+export type HintTiersResult = {
+    tiers: string[];
+    /**
+     * True for template hints the backend sent because this puzzle's real hints were still being
+     * generated. Ask again on the next tap to pick up the real ones.
+     */
+    provisional: boolean;
+};
+
+async function requestHint(puzzleId: string, moveNumber: number): Promise<HintResponse> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), HINT_TIMEOUT_MS);
     try {
@@ -43,16 +54,17 @@ export async function fetchHint(puzzleId: string, moveNumber: number): Promise<s
 }
 
 /** Every hint tier for one move, most general first. Falls back to the single hint. */
-export async function fetchHintTiers(puzzleId: string, moveNumber: number): Promise<string[]> {
+export async function fetchHintTiers(puzzleId: string, moveNumber: number): Promise<HintTiersResult> {
     const data = await requestHint(puzzleId, moveNumber);
+    const provisional = data.source === "template" && data.cached === false;
     if (Array.isArray(data.tiers)) {
         const tiers = data.tiers.filter((t): t is string => typeof t === "string" && t.trim().length > 0);
         if (tiers.length) {
-            return tiers;
+            return { tiers, provisional };
         }
     }
     if (typeof data.hint === "string" && data.hint) {
-        return [data.hint];
+        return { tiers: [data.hint], provisional };
     }
     throw new Error("No hint available.");
 }

@@ -7,7 +7,8 @@ import { usePuzzleBoard } from '@/context/PuzzleBoardContext';
 import ChessboardDemo from '@/components/puzzles/ChessboardDemo';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { secondsToHMS } from '@/utils/Time';
-import { getHintTiers } from '@/api/GetHintTiers';
+import type { HintTiersResult } from '@/api/GetHint';
+import { loadHintTiers } from '@/api/GetHintTiers';
 import { getWrongMoveMessage, WRONG_MOVE_FALLBACK } from '@/api/WrongMove';
 import {
     HintState,
@@ -15,6 +16,7 @@ import {
     NO_MORE_HINTS_MESSAGE,
     hintButtonLabel,
     initialHintState,
+    needsTiers,
     revealNext,
     revealedHints,
     withTiers,
@@ -325,14 +327,16 @@ export default function DemoPuzzle() {
         const forMove = activeHints.moveIndex;
         let state = activeHints;
 
-        if (state.tiers === null) {
+        // Load tiers on the first tap. If the backend only had stand-in template hints last time
+        // (it was still generating the real ones), ask again so the real ones replace them.
+        if (needsTiers(state)) {
             setLoadingHint(true);
             setIsHintExpandable(false);
             setExpanded(false);
 
-            let tiers: string[] | null = null;
+            let loaded: HintTiersResult | null = null;
             try {
-                tiers = await getHintTiers(currentPuzzle.puzzleid, forMove);
+                loaded = await loadHintTiers(currentPuzzle.puzzleid, forMove);
             } catch (err) {
                 console.warn('Hint lookup failed:', err);
             } finally {
@@ -344,15 +348,16 @@ export default function DemoPuzzle() {
                 return;
             }
 
-            if (tiers === null) {
+            if (loaded !== null) {
+                state = withTiers(hintStateRef.current, loaded.tiers, loaded.provisional);
+            } else if (state.tiers === null) {
                 // Leave tiers unloaded so the next tap tries again.
                 setHint("Couldn't get a hint right now. Try again in a moment.");
                 setIsHintExpandable(true);
                 setExpanded(true);
                 return;
             }
-
-            state = withTiers(hintStateRef.current, tiers);
+            // A failed refresh of stand-in tiers keeps showing the stand-ins.
         }
 
         const next = revealNext(state);

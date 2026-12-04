@@ -3,10 +3,25 @@ import {
     hintButtonLabel,
     initialHintState,
     isExhausted,
+    needsTiers,
     revealNext,
     revealedHints,
     withTiers,
 } from '@/utils/hintTiers';
+
+describe('provisional tiers', () => {
+    test('stand-in tiers are reloaded on the next tap, real ones are not', () => {
+        expect(needsTiers(initialHintState(1))).toBe(true);
+        const standIn = revealNext(withTiers(initialHintState(1), ['generic 1', 'generic 2'], true));
+        expect(needsTiers(standIn)).toBe(true);
+        expect(revealedHints(standIn)).toEqual(['generic 1']);
+
+        // The real tiers replace the stand-ins; the one already shown now shows the real text.
+        const real = revealNext(withTiers(standIn, ['real 1', 'real 2', 'real 3']));
+        expect(needsTiers(real)).toBe(false);
+        expect(revealedHints(real)).toEqual(['real 1', 'real 2']);
+    });
+});
 
 describe('hint tiers', () => {
     test('starts with nothing revealed and the normal button', () => {

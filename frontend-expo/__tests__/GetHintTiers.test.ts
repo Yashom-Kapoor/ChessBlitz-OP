@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, jest, test } from '@jest/globals';
 jest.mock('@/api/GetHint', () => ({
-    fetchHintTiers: jest.fn(async () => ['Look again.', 'Look for checkmate.', 'Look at your queen.', 'Play Qxf7#.', 'Qxf7# is checkmate.']),
+    fetchHintTiers: jest.fn(async () => ({
+        tiers: ['Look again.', 'Look for checkmate.', 'Look at your queen.', 'Play Qxf7#.', 'Qxf7# is checkmate.'],
+        provisional: false,
+    })),
 }));
 
 import { Chess } from 'chess.js';

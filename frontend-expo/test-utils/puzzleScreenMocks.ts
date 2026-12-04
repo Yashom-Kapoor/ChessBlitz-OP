@@ -51,7 +51,7 @@ jest.mock('@/api/SupabaseClient', () => ({
 jest.mock('@/api/PostCompleted', () => ({ postCompletedPuzzle: async () => {} }));
 jest.mock('@/api/GetHint', () => ({
     fetchHint: jest.fn(async () => 'LLM hint'),
-    fetchHintTiers: jest.fn(async () => ['LLM hint']),
+    fetchHintTiers: jest.fn(async () => ({ tiers: ['LLM hint'], provisional: false })),
 }));
 
 // The retry prompt uses Reanimated layout animations this mock does not implement.

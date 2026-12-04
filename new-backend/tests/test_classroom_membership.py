@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 with patch.dict(os.environ, {"SUPABASE_URL": "https://example.supabase.co", "SUPABASE_KEY": "test-key"}):
     backend = importlib.import_module("backend.app")
+# The puzzle routes would otherwise start background hint jobs for the fake test puzzles.
+os.environ["HINT_PREFETCH"] = "0"
 
 
 class Query:

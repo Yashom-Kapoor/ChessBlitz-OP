@@ -31,6 +31,14 @@ PIECE_ACTION = re.compile(
 )
 
 
+# Tier 1 lines that point at nothing. "Your last move" is also wrong: the player hasn't moved yet.
+VAGUE = re.compile(
+    r"\blook(?:ing)? again\b|\bnew plan\b|\bwhat changes\b"
+    r"|\byour (?:last |current |next )?(?:move|position|pieces)\b|\bthe position\b",
+    re.I,
+)
+
+
 def move_key(notation: str) -> str:
     return notation.replace("0", "O").rstrip("+#")
 
@@ -102,6 +110,8 @@ class HintValidator:
             move_key(token) in (move_key(self.record["move_san"]), self.move.uci())
             for token in tokens
         )
+        if tier == 1 and VAGUE.search(hint):
+            errors.append("vague reflection")
         if tier <= 3 and squares:
             errors.append("square revealed")
         if tier <= 3 and (

@@ -8,8 +8,12 @@ from unittest.mock import Mock, patch
 import chess.engine
 
 from backend import hint_cache as hc
+from backend.generate_hints import load_examples
 from backend.hint_cache import EnginePool, HintCache, InvalidMove, JobQueue
 from facts.records import PuzzleDataError
+from generate_hints import offline_records
+
+EXAMPLES = load_examples()
 
 PUZZLE_ID = "00qqD"
 PUZZLE = {
@@ -135,6 +139,29 @@ class HintCacheMemoryTests(unittest.TestCase):
         if running:
             running.result(timeout=5)
         self.assertEqual(cache.get_hint(PUZZLE_ID, 1)["source"], "llm")
+
+    def test_tap_gets_its_move_before_the_rest_of_the_puzzle_is_done(self):
+        records = offline_records(["00Kia"])["00Kia"]
+        release = threading.Event()
+        replies = iter([json.dumps(EXAMPLES["00Kia"][0])])
+
+        def ask(_payload):
+            reply = next(replies, None)
+            if reply is None:          # moves 2 and 3 are slow
+                release.wait(5)
+                return json.dumps(EXAMPLES["00Kia"][1])
+            return reply
+
+        cache, _ = make_cache(ask=ask, wait=3)
+        cache.records["00Kia"] = records
+        result = cache.get_hint("00Kia", 1)
+        self.assertEqual(result["source"], "llm")
+        self.assertEqual(result["tiers"], EXAMPLES["00Kia"][0])
+        self.assertFalse(release.is_set())   # the job was still on move 2
+        release.set()
+        running = cache.warm("00Kia")         # let it finish inside this test
+        if running:
+            running.result(timeout=5)
 
     def test_llm_failure_is_retried_not_cached(self):
         ask = Mock(side_effect=[RuntimeError("down"), json.dumps(TIERS)])
