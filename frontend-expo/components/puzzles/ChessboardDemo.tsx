@@ -71,21 +71,44 @@ const ChessboardDemo = forwardRef<ChessboardDemoRef, ChessboardDemoProps>((props
 
         const getPuzzle = async () => {
             try {
-                const data = await (props.puzzleId ? fetchPuzzle(props.puzzleId) : fetchRandomPuzzle(props.puzzleTheme)); // Fetch the puzzle JSON
+                let data: any | undefined;
+
+                if (props.puzzleId) {
+                    // Lesson puzzles name a specific id. If it is gone (404), keep the lesson
+                    // moving with a puzzle from the lesson's theme, then any puzzle.
+                    try {
+                        data = await fetchPuzzle(props.puzzleId);
+                    } catch {
+                        if (props.puzzleTheme) {
+                            try {
+                                data = await fetchRandomPuzzle(props.puzzleTheme);
+                            } catch {
+                                // Fall through to an unthemed random puzzle
+                            }
+                        }
+                        if (!data) {
+                            data = await fetchRandomPuzzle();
+                        }
+                    }
+                } else {
+                    // Category Play buttons: a failed lookup shows its error rather than an
+                    // unrelated board.
+                    data = await fetchRandomPuzzle(props.puzzleTheme);
+                }
 
                 if (!isActive) {
                     return;
                 }
 
-                setPuzzle(data); // Set the puzzle data
+                setPuzzle(data);
                 props.onPuzzleLoaded?.(data);
             } catch (err) {
                 if (isActive) {
-                    setError(err instanceof Error ? err.message : 'An unknown error occurred'); // Set the error message
+                    setError(err instanceof Error ? err.message : 'An unknown error occurred');
                 }
             } finally {
                 if (isActive) {
-                    setLoading(false); // Stop loading
+                    setLoading(false);
                 }
             }
         };

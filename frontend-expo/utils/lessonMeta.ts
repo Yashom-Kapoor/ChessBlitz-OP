@@ -2,6 +2,8 @@ export type LessonMeta = {
   id: number;
   title: string;
   description: string;
+  slug?: string;
+  puzzleTheme?: string;
   /** Lesson text with the header block removed. */
   body: string;
 };

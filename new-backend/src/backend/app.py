@@ -793,86 +793,132 @@ def board_reward_route():
     shop = get_shop_data(supabase) or {}
     return jsonify({"currency": shop.get("currency")}), 201
 
-# -------- LESSONS (CONTENT SUBTEAM) -------- THIS WHOLE BLACK IS OLD AND TEMPORARY, JUST FOR TESTING PURPOSES.
-    
+# -------- LESSONS (CONTENT SUBTEAM) --------
 lessons = [
     {
         'id': 1,
-        'name': 'Introduction to Chess',
-        'desc': 'Learn the basics of chess, including piece movements and rules.',
-        'content': 'Chess is a two-player strategy board game played on a checkered board...',
+        'slug': 'fork',
+        'puzzleTheme': 'fork',
+        'name': 'Fork',
+        'desc': 'When one move hits two pieces at once.',
+        'content': '',
         'icon': 'default'
     },
     {
         'id': 2,
-        'name': 'Opening Principles',
-        'desc': 'Understand the fundamental principles of chess openings.',
-        'content': 'In the opening phase of chess, it is important to control the center...',
+        'slug': 'pin',
+        'puzzleTheme': 'pin',
+        'name': 'Pin',
+        'desc': 'When a piece cannot move without losing more.',
+        'content': '',
         'icon': 'default'
     },
     {
         'id': 3,
-        'name': 'Basic Tactics',
-        'desc': 'Learn essential chess tactics like forks, pins, and skewers.',
-        'content': 'Tactics are short-term tactical patterns that can be used to gain an advantage in a game of chess.',
+        'slug': 'promotion',
+        'puzzleTheme': 'promotion',
+        'name': 'Promotion',
+        'desc': 'When a pawn reaches the end and becomes powerful.',
+        'content': '',
         'icon': 'default'
     },
     {
         'id': 4,
-        'name': 'Endgame Strategies',
-        'desc': 'Master key endgame concepts and techniques.',
-        'content': 'The endgame is the final phase of a chess game where there are few pieces left on the board...',
+        'slug': 'skewer',
+        'puzzleTheme': 'skewer',
+        'name': 'Skewer',
+        'desc': 'When you are stuck defending another piece.',
+        'content': '',
         'icon': 'default'
     },
     {
         'id': 5,
-        'name': 'Advanced Tactics',
-        'desc': 'Explore advanced tactical motifs and combinations.',
-        'content': 'Advanced tactics involve more complex patterns and combinations that can lead to decisive advantages...',
+        'slug': 'back_rank_mate',
+        'puzzleTheme': 'backRankMate',
+        'name': 'Back Rank Mate',
+        'desc': 'When the king is trapped behind a wall.',
+        'content': '',
         'icon': 'default'
     },
     {
         'id': 6,
-        'name': 'Positional Play',
-        'desc': 'Learn how to improve your position and control key squares.',
-        'content': 'Positional play focuses on long-term strategic advantages rather than immediate tactical gains...',
+        'slug': 'discovered_attack',
+        'puzzleTheme': 'discoveredAttack',
+        'name': 'Discovered Attack',
+        'desc': 'When stepping aside reveals a hidden attack.',
+        'content': '',
         'icon': 'default'
     },
     {
         'id': 7,
-        'name': 'Pawn Structures',
-        'desc': 'Understand different pawn structures and their implications.',
-        'content': 'Pawn structures play a crucial role in determining the strategic plans for both sides...',
+        'slug': 'trapped_piece',
+        'puzzleTheme': 'trappedPiece',
+        'name': 'Trapped Piece',
+        'desc': 'When a piece has nowhere safe to run.',
+        'content': '',
         'icon': 'default'
     },
     {
         'id': 8,
-        'name': 'lesson 8',
-        'desc': 'Understand different pawn structures and their implications.',
-        'content': 'Pawn structures play a crucial role in determining the strategic plans for both sides...',
+        'slug': 'removing_defender',
+        'puzzleTheme': 'capturingDefender',
+        'name': 'Removing the Defender',
+        'desc': 'When you take away the piece keeping another safe.',
+        'content': '',
+        'icon': 'default'
+    },
+    {
+        'id': 9,
+        'slug': 'smothered_mate',
+        'puzzleTheme': 'smotheredMate',
+        'name': 'Smothered Mate',
+        'desc': 'When the king is crushed by his own pieces.',
+        'content': '',
+        'icon': 'default'
+    },
+    {
+        'id': 10,
+        'slug': 'zugzwang',
+        'puzzleTheme': 'zugzwang',
+        'name': 'Zugzwang',
+        'desc': 'When every choice ends badly.',
+        'content': '',
         'icon': 'default'
     },
 ]
+
+def _find_lesson(lesson_key):
+    """Match a lesson by slug or display name."""
+    key = (lesson_key or '').strip()
+    return next(
+        (
+            l for l in lessons
+            if l.get('slug') == key or l.get('name') == key
+        ),
+        None,
+    )
 
 # Get all lessons
 @app.route('/lessons', methods=['GET'])
 def get_lessons():
     return jsonify(lessons)
 
-# Get a specific lesson by name
+# Get a specific lesson by slug or name
 @app.route('/lessons/<string:lesson_name>', methods=['GET'])
 def get_lesson(lesson_name):
-    lesson = next((l for l in lessons if l['name'] == lesson_name), None)
+    lesson = _find_lesson(lesson_name)
     if lesson:
         return jsonify(lesson)
     return jsonify({'error': 'Lesson not found'}), 404
 
-# Create a new lesson            
+# Create a new lesson
 @app.route('/lessons', methods=['POST'])
 def create_lesson():
-    data = request.get_json()
+    data = request.get_json() or {}
     new_lesson = {
         'id': lessons[-1]['id'] + 1 if lessons else 1,
+        'slug': data.get('slug'),
+        'puzzleTheme': data.get('puzzleTheme'),
         'name': data.get('name'),
         'desc': data.get('desc'),
         'content': data.get('content'),
@@ -884,21 +930,25 @@ def create_lesson():
 # Update a lesson
 @app.route('/lessons/<string:lesson_name>', methods=['PUT'])
 def update_lesson(lesson_name):
-    data = request.get_json()
-    lesson = next((l for l in lessons if l['name'] == lesson_name), None)
+    data = request.get_json() or {}
+    lesson = _find_lesson(lesson_name)
     if lesson:
         lesson['name'] = data.get('name', lesson['name'])
         lesson['desc'] = data.get('desc', lesson['desc'])
         lesson['content'] = data.get('content', lesson['content'])
         lesson['icon'] = data.get('icon', lesson['icon'])
+        if 'slug' in data:
+            lesson['slug'] = data.get('slug')
+        if 'puzzleTheme' in data:
+            lesson['puzzleTheme'] = data.get('puzzleTheme')
         return jsonify(lesson)
     return jsonify({'error': 'Lesson not found'}), 404
 
-# Delete a lesson             
+# Delete a lesson
 @app.route('/lessons/<string:lesson_name>', methods=['DELETE'])
 def delete_lesson(lesson_name):
     global lessons
-    lessons = [l for l in lessons if l['name'] != lesson_name]
+    lessons = [l for l in lessons if l.get('name') != lesson_name and l.get('slug') != lesson_name]
     return jsonify({'message': 'Lesson deleted'}), 200
 
 # -------- HINTS (LLM SUBTEAM) --------
