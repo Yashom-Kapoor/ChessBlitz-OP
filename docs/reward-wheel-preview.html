@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChessBlitz reward wheel preview</title>
+  <style>
+    body { margin: 0; background: #25262e; display: grid; justify-items: center; }
+    video { display: block; width: min(100vw, 360px); height: auto; }
+  </style>
+</head>
+<body>
+  <video controls muted playsinline width="360" height="540"
+    aria-label="Practice spin from the Puzzles tab. The wheel lands, confetti appears, and a sample rating boost is revealed.">
+    <source src="reward-wheel-preview.webm" type="video/webm">
+    <a href="reward-wheel-preview.webm">Play the reward wheel recording</a>
+  </video>
+  <script>
+    const recording = document.querySelector('video');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      recording.play().catch(() => {});
+    }
+  </script>
+</body>
+</html>

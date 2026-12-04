@@ -93,6 +93,32 @@ Run its integration tests from the repository root with
 `python3 -m unittest discover -s supabase/tests -v`. PostgreSQL's `initdb`, `pg_ctl`, and `psql`
 must be on `PATH`; the tests create and remove their own isolated local database.
 
+### Weekly classroom standings
+
+Apply `supabase/migrations/20261201000100_weekly_classroom_leaderboard.sql` when setting up a new database.
+`GET /leaderboards/weekly` uses the caller’s membership and sums recorded gains and losses from rated attempts
+since Monday at 00:00 UTC. Only classmates with an attempt in that window appear. An unenrolled player receives
+`{"classroom": null, "rankings": []}`. Overall standings continue to use each player's current rating across all classrooms.
+
+## Rated board rewards
+
+Apply the migrations through `20261202000400_enable_reward_wheel.sql` in timestamp order.
+New rated boards award a spin after the ninth solve. Boards already issued with a fixed offer
+retain their 1,000 Blitz payout. In a development build, open Puzzles and tap **Preview reward wheel**
+to try a practice spin without changing your account.
+
+| Request | Behavior |
+|---|---|
+| `POST /puzzles/board` | Resume the saved board, or return its pending wheel result. Includes nine puzzle IDs, solved IDs, themes and remaining automatic boosts. |
+| `POST /puzzles/completed` | Send the assigned `board_id`. The ninth distinct solve settles the spin and records the prize in the same transaction. The response includes the updated board. Replays return the saved attempt. |
+| `POST /puzzles/board-reward` | Claim a legacy fixed payout or read an existing wheel receipt by board ID. |
+| `POST /puzzles/board/continue` | Send `{"board_id":"<uuid>"}` after the reveal. When `focusRequired` is true, also send a tactic such as `"theme":"fork"`. The server saves the complete next board atomically. A retried request resumes the committed board. |
+
+The server selects Blitz, an automatically armed 2× boost, Theme Focus or a permanent cosmetic board theme. A boost applies once to the next positive rated-board
+gain. Additional boosts cover successive eligible solves. A focus spin resumes at the tactic
+choice until nine matching puzzles can be issued. All wheel, board and boost state belongs to the
+authenticated account in PostgreSQL. The app can recover it on a fresh install.
+
 ## Working with Supabase queries
 
 `.single()` **raises** when a query matches zero rows, which surfaces as a `500`. Use

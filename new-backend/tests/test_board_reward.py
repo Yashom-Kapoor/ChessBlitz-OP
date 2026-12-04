@@ -1,54 +1,83 @@
-"""Blitz is paid for a finished Rated board, not for each solved puzzle."""
+"""HTTP contract for authenticated reward transactions."""
+
 import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
+from postgrest.exceptions import APIError
+
 import test_classroom_membership as fixtures
+
+BOARD = "11111111-1111-4111-8111-111111111111"
 
 
 class BoardRewardTest(unittest.TestCase):
     def setUp(self):
         self.client = fixtures.backend.app.test_client()
-        self.headers = {'Authorization': 'Bearer test-token'}
+        self.headers = {"Authorization": "Bearer test-token"}
         self.database = MagicMock()
-        auth = SimpleNamespace(get_user=lambda token: SimpleNamespace(user=SimpleNamespace(id='alice')))
-        self.update_currency = MagicMock(return_value=True)
-        for p in [patch.object(fixtures.backend, 'supabase', SimpleNamespace(auth=auth)),
-                  patch.object(fixtures.backend, 'get_supabase_with_auth', return_value=self.database),
-                  patch.object(fixtures.backend, 'update_currency', self.update_currency),
-                  patch.object(fixtures.backend, 'get_shop_data', return_value={'currency': 1500})]:
+        auth = SimpleNamespace(get_user=lambda token: SimpleNamespace(user=SimpleNamespace(id="alice")))
+        for p in [
+            patch.object(fixtures.backend, "supabase", SimpleNamespace(auth=auth)),
+            patch.object(fixtures.backend, "get_supabase_with_auth", return_value=self.database),
+        ]:
             p.start()
             self.addCleanup(p.stop)
 
-    def test_reward_requires_authentication(self):
-        self.assertEqual(self.client.post('/puzzles/board-reward').status_code, 401)
-        self.update_currency.assert_not_called()
+    def test_all_reward_routes_require_authentication(self):
+        for method, path in [
+            ("post", "/puzzles/board"),
+            ("post", "/puzzles/board-reward"),
+            ("post", "/puzzles/board/continue"),
+            ("post", "/puzzles/completed"),
+        ]:
+            self.assertEqual(getattr(self.client, method)(path).status_code, 401)
+        self.database.rpc.assert_not_called()
 
-    def test_reward_adds_one_thousand_blitz_and_returns_the_total(self):
-        response = self.client.post('/puzzles/board-reward', headers=self.headers)
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json, {'currency': 1500})
-        self.update_currency.assert_called_once_with(self.database, 'test-token', 1000)
+    def test_claim_requires_board_and_forwards_only_its_id(self):
+        for body in [{}, {"board_id": 12}, []]:
+            self.assertEqual(
+                self.client.post("/puzzles/board-reward", json=body, headers=self.headers).status_code, 400
+            )
+        self.database.rpc.assert_not_called()
+        prize = {"kind": "theme_focus"}
+        self.database.rpc.return_value.execute.return_value.data = prize
+        response = self.client.post(
+            "/puzzles/board-reward", json={"board_id": BOARD, "amount": 99999}, headers=self.headers
+        )
+        self.database.rpc.assert_called_once_with("claim_rated_board", {"board_id": BOARD})
+        self.assertEqual((response.status_code, response.json), (201, prize))
 
-    def test_failed_currency_update_is_an_error(self):
-        self.update_currency.return_value = False
-        response = self.client.post('/puzzles/board-reward', headers=self.headers)
-        self.assertEqual(response.status_code, 500)
-        self.assertIn('try again', response.json['error'])
+    def test_conflict_keeps_its_status_and_retry_message(self):
+        self.database.rpc.return_value.execute.side_effect = APIError(
+            {"code": "PT409", "message": "Finish all nine puzzles first."}
+        )
+        response = self.client.post("/puzzles/board-reward", json={"board_id": BOARD}, headers=self.headers)
+        self.assertEqual(
+            (response.status_code, response.json), (409, {"error": "Finish all nine puzzles first."})
+        )
 
-    def test_completing_a_puzzle_no_longer_pays_blitz(self):
-        stubs = {
-            'get_user_info': MagicMock(return_value={'rating': 1200, 'puzzles_completed': 3}),
-            'get_puzzle_by_id': MagicMock(return_value={'Rating': 1200, 'Themes': 'pin'}),
-            'record_puzzle_completion': MagicMock(return_value={'id': 1}),
-            'update_user_info': MagicMock(),
-            'update_theme_ratings': MagicMock(return_value=[]),
-        }
-        with patch.multiple(fixtures.backend, **stubs):
-            response = self.client.post('/puzzles/completed', headers=self.headers,
-                                        json={'puzzleid': 'p1', 'studentid': 'alice', 'completed': True})
-        self.assertEqual(response.status_code, 201)
-        self.update_currency.assert_not_called()
+    def test_attempt_uses_authenticated_identity_and_ignores_client_multiplier(self):
+        body = {"puzzleid": "p1", "board_id": BOARD, "completed": True, "multiplier": 200}
+        self.assertEqual(
+            self.client.post(
+                "/puzzles/completed", json={**body, "studentid": "bob"}, headers=self.headers
+            ).status_code,
+            403,
+        )
+        self.database.rpc.return_value.execute.return_value.data = {"multiplier": 1}
+        self.assertEqual(
+            self.client.post("/puzzles/completed", json=body, headers=self.headers).status_code, 201
+        )
+        self.database.rpc.assert_called_once_with(
+            "save_puzzle_attempt", {"puzzle_id": "p1", "rated_board": BOARD, "elapsed": None, "won": True}
+        )
 
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_continue_uses_board_and_wheel_choice(self):
+        self.database.rpc.return_value.execute.return_value.data = {"themes": ["fork"]}
+        response = self.client.post(
+            "/puzzles/board/continue", json={"board_id": BOARD, "theme": "fork"}, headers=self.headers
+        )
+        self.assertEqual(response.json, {"themes": ["fork"]})
+        self.database.rpc.assert_called_once_with(
+            "advance_rated_board", {"board_id": BOARD, "focus_theme": "fork"}
+        )

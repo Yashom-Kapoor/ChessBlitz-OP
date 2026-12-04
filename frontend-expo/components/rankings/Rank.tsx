@@ -4,6 +4,7 @@ import Avatar from '@/components/Avatar';
 import { useTheme } from '@/context/ThemeContext';
 import GlobalStyle from '@/context/GlobalStyle';
 import GlassBlurView from '../GlassBlurView';
+import { layout } from '@/constants/Layout';
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { MEDAL, SHADOW } from '@/constants/Colors';
 interface RankingProps {
@@ -33,11 +34,11 @@ export default function RankingItem({ rank, name, rating, avatarUrl, isYou}: Ran
     const rankingStyles = StyleSheet.create({
         card: {
             borderRadius: isTablet ? 30 : 20,
-            padding: 20,
+            padding: layout(isTablet).page.cardPadding,
             width: '100%',
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 16,
+            gap: isTablet ? 20 : 16,
             shadowColor: SHADOW,
             shadowOpacity: 0.1,
             shadowRadius: 4,

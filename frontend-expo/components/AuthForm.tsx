@@ -1,9 +1,13 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { ReactNode } from 'react';
-import { Text, TextInput, TextInputProps, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import ChunkyButton from '@/components/ui/ChunkyButton';
 import { Themes } from '@/constants/Themes';
 import GlobalStyle from '@/context/GlobalStyle';
 import { AUTH } from '@/constants/Colors';
+import ChessBlitzLogo from '@/assets/images/brand/chessblitz_logo.svg';
+
+/** The logo file's own width and height, so it scales without stretching. */
+const LOGO_ASPECT = 83 / 433;
 
 // Shared pieces for the landing, log in and sign up screens, styled after the auth mockup.
 const theme = Themes.default;
@@ -11,9 +15,9 @@ const theme = Themes.default;
 export function AuthCard({ isTablet, children }: { isTablet: boolean; children: ReactNode }) {
     return (
         <View style={{
-            width: isTablet ? '60%' : '90%',
-            padding: isTablet ? 30 : 20,
-            gap: isTablet ? 18 : 14,
+            width: isTablet ? '56%' : '86%',
+            padding: isTablet ? 36 : 26,
+            gap: isTablet ? 20 : 16,
             borderRadius: isTablet ? 30 : 20,
             backgroundColor: AUTH.card,
             borderWidth: 1,
@@ -24,12 +28,14 @@ export function AuthCard({ isTablet, children }: { isTablet: boolean; children: 
     );
 }
 
-export function AuthTitle({ isTablet, subtitle }: { isTablet: boolean; subtitle?: string }) {
-    const styles = GlobalStyle(theme, isTablet);
+/** The ChessBlitz logo at the top of the auth card. */
+export function AuthTitle({ isTablet }: { isTablet: boolean }) {
+    const width = isTablet ? 380 : 260;
     return (
         <View style={{ alignItems: 'center', marginBottom: 10 }}>
-            {subtitle && <Text style={[styles.h4, { color: theme.primaryText }]}>{subtitle}</Text>}
-            <Text style={[styles.title, { color: AUTH.title, textAlign: 'center', padding: 0 }]}>ChessBlitz</Text>
+            <View accessible accessibilityRole="header" accessibilityLabel="ChessBlitz">
+                <ChessBlitzLogo width={width} height={Math.round(width * LOGO_ASPECT)} />
+            </View>
         </View>
     );
 }
@@ -59,18 +65,14 @@ export function AuthField({ isTablet, label, required, style, ...inputProps }: T
     );
 }
 
-export function AuthButton({ isTablet, title, onPress, disabled }: { isTablet: boolean; title: string; onPress?: () => void; disabled?: boolean }) {
-    const styles = GlobalStyle(theme, isTablet);
+/** The auth screens' button: the yellow primary by default, or any colour for a secondary action. */
+export function AuthButton({ title, onPress, disabled, color = AUTH.button, textColor = theme.secondaryText, style }: {
+    isTablet: boolean; title: string; onPress?: () => void; disabled?: boolean;
+    color?: string; textColor?: string; style?: ViewStyle;
+}) {
     return (
-        <TouchableOpacity onPress={onPress} disabled={disabled} style={{ alignSelf: 'center', width: '55%', marginTop: 10 }}>
-            <LinearGradient
-                colors={[AUTH.title, AUTH.button]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={{ borderRadius: 999, paddingVertical: isTablet ? 16 : 12, alignItems: 'center', opacity: disabled ? 0.6 : 1 }}
-            >
-                <Text style={[styles.h4, { color: theme.secondaryText }]}>{title}</Text>
-            </LinearGradient>
-        </TouchableOpacity>
+        <ChunkyButton title={title} onPress={onPress} disabled={disabled}
+            color={color} textColor={textColor}
+            style={[{ alignSelf: 'stretch', marginTop: 10 }, style]} />
     );
 }

@@ -4,6 +4,7 @@ import { create, ReactTestRenderer } from 'react-test-renderer';
 import RootLayout from '@/app/_layout';
 
 jest.mock('@/api/RandomPuzzleSet', () => ({ fetchRandomPuzzleSet: jest.fn() }));
+jest.mock('@/api/GetPuzzle', () => ({ fetchPuzzle: jest.fn() }));
 jest.mock('@/api/BoardReward', () => ({ claimBoardReward: jest.fn() }));
 
 let mockSegments: string[] = [];
@@ -46,7 +47,7 @@ test('logout removes protected screens without remounting the navigator', async 
   expect(screens()).toEqual(expect.arrayContaining(['(tabs)', 'puzzles/demo_puzzle', 'lessons/[lesson]']));
   mockAuth = { authUserId: null, authReady: true };
   await act(async () => { root.update(<RootLayout />); });
-  expect(screens()).toEqual(['index', 'auth/sign_up', 'auth/log_in', '+not-found']);
+  expect(screens()).toEqual(['index', 'auth/sign_up', '+not-found']);
   expect(mockShopUnmount).not.toHaveBeenCalled();
 });
 test('waits for the initial auth session before deciding which routes are available', async () => {

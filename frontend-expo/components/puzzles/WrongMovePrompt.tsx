@@ -3,8 +3,8 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import GlobalStyle from '@/context/GlobalStyle';
 import { useTheme } from '@/context/ThemeContext';
 import { modeColors, RETRY_BUTTON, SHADOW } from '@/constants/Colors';
-import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import ChunkyButton from '@/components/ui/ChunkyButton';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 interface WrongMovePromptProps {
@@ -72,28 +72,15 @@ export default function WrongMovePrompt({ visible, onTryAgain, isTablet }: Wrong
                 </View>
             </View>
 
-            <TouchableOpacity
+            <ChunkyButton
                 accessibilityHint="Undoes the incorrect move so you can try again"
                 accessibilityLabel="Try again"
-                accessibilityRole="button"
                 onPress={onTryAgain}
-                style={[styles.retryButton, { borderRadius: radius }]}
-            >
-                <LinearGradient
-                    pointerEvents="none"
-                    colors={RETRY_BUTTON.gradient}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={[styles.buttonFace, {
-                        borderRadius: radius - 2,
-                        minHeight: isTablet ? 62 : 50,
-                        paddingHorizontal: isTablet ? 24 : 16,
-                    }]}
-                >
-                    <MaterialIcons name="undo" size={isTablet ? 26 : 22} color={RETRY_BUTTON.label} />
-                    <Text style={[textStyles.h4, styles.buttonLabel]}>Try Again</Text>
-                </LinearGradient>
-            </TouchableOpacity>
+                color={RETRY_BUTTON.face}
+                textColor={RETRY_BUTTON.label}
+                title="Try Again"
+                icon={<MaterialIcons name="undo" size={isTablet ? 26 : 22} color={RETRY_BUTTON.label} />}
+            />
         </Animated.View>
     );
 }
@@ -125,23 +112,5 @@ const styles = StyleSheet.create({
     },
     description: {
         marginTop: 3,
-    },
-    retryButton: {
-        backgroundColor: RETRY_BUTTON.edge,
-        borderBottomColor: RETRY_BUTTON.edge,
-        borderBottomWidth: 6,
-    },
-    buttonFace: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexDirection: 'row',
-        gap: 10,
-        paddingVertical: 12,
-        borderWidth: 1,
-        borderColor: RETRY_BUTTON.rim,
-    },
-    buttonLabel: {
-        color: RETRY_BUTTON.label,
-        fontWeight: '900',
     },
 });

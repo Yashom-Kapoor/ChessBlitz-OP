@@ -1,26 +1,27 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable } from "react-native-gesture-handler";
-import { Alert, ImageBackground, ScrollView, StyleSheet, View, Text, TouchableOpacity, useWindowDimensions } from "react-native";
+import React, { useCallback, useRef, useState } from "react";
+import { Alert, ImageBackground, ScrollView, StyleSheet, View, Text, useWindowDimensions } from "react-native";
 import { CheckerPreview } from "@/components/CheckerPreview";
 import { useTheme } from "@/context/ThemeContext";
 import { useShop } from "@/context/ShopContext";
 import { Themes, ArtThemes } from "@/constants/Themes";
+import { SHOP_PURPLE } from "@/constants/Colors";
 import { themeBackground } from "@/components/ThemeBackground";
 import { useFocusEffect } from "expo-router";
 import GlobalStyle from "@/context/GlobalStyle";
-import { Ionicons } from "@expo/vector-icons";
 import camelToTitle from "@/utils/CamelToTitle";
 import { buyItem } from "@/api/HandleShop";
 import SelectionRing from "@/components/SelectionRing";
-import TabPage from "@/components/TabPage";
-import { glassColorSchemeFor } from "@/utils/Glass";
+import TabPage, { pagePadding } from "@/components/TabPage";
+import ChunkyButton from "@/components/ui/ChunkyButton";
+import SegmentedToggle from "@/components/ui/SegmentedToggle";
+import HomeIcon from "@/components/home/HomeIcon";
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { useUser } from '@/context/UserContext';
 import GuestLocked from '@/components/GuestLocked';
 
-
-
-const TILE_RADIUS = 16;
+/** Every box in the app is radius 30 (DESIGN.md → Shapes). */
+const TILE_RADIUS = 30;
+const SHOP_PAGES = ['Board Themes', 'Piece Themes'] as const;
 
 // A guest has no blitz to spend: the shop asks them to create an account instead.
 export default function ShopScreen() {
@@ -35,7 +36,11 @@ export default function ShopScreen() {
   return <ShopContent />;
 }
 
-// Main screen component that displays all themes
+/**
+ * The theme shop. Each theme is a chunky tile in its own colour: its name, a corner of its board,
+ * and, while it isn't yours, its price. Tapping a tile you own puts it on; tapping one you don't
+ * offers to buy it.
+ */
 function ShopContent() {
   const { theme, setTheme } = useTheme();
   const isTablet = useIsTablet();
@@ -45,98 +50,47 @@ function ShopContent() {
   const [selectedThemeName, setSelectedThemeName] = useState(theme.name);
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
+  const padding = pagePadding(isTablet);
   const gridColumns = isTablet ? 3 : 2;
-  const gridHorizontalPadding = 24; // matches scrollContent horizontal padding (12 + 12)
-  const tileGap = Math.max(12, Math.min(isTablet ? 20 : 16, Math.round(screenWidth * 0.03)));
-  const tileWidth = (screenWidth - gridHorizontalPadding - tileGap * (gridColumns - 1)) / gridColumns;
+  // The standard gaps (DESIGN.md → Layout): 20 on phone, 30 on tablet.
+  const tileGap = isTablet ? 30 : 20;
+  const tileWidth = Math.floor((screenWidth - padding.horizontal * 2 - tileGap * (gridColumns - 1)) / gridColumns);
+  const previewSize = isTablet ? 96 : 72;
+  const priceIcon = isTablet ? 20 : 16;
 
   const styles = GlobalStyle(theme, isTablet);
-  // A card whose price row is gone centres geometrically but reads low, the board being the
-  // heavy half of it, so those cards lift their contents by this much to sit optically centred
-  const contentLift = isTablet ? 8 : 6;
   const { currency, themePrices, boardStatus, loadShop, loadPrices } = useShop();
 
   const localStyles = StyleSheet.create({
-    scrollContent: {
-      paddingHorizontal: 12,
-    },
-    themeTitle: {
-      textAlign: "center",
-      marginBottom: 8,
-    },
-    artTileBackground: {
-      ...StyleSheet.absoluteFill,
-    },
-    switcherContainer: {
-      flexDirection: "row",
-      justifyContent: "center",
-      paddingHorizontal: 24,
-      gap: tileGap,
-    },
-    switcherButton: {
-      flex: 1,
-      paddingVertical: 12,
-      borderRadius: 30, // pill shape
-      borderWidth: 2,
-      alignItems: "center",
-    },
-    switcherText: {
-      textAlign: 'center',
-      paddingTop: 3,
-    },
-    lockedOverlay: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: TILE_RADIUS,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
+    switcher: {
+      paddingHorizontal: padding.horizontal,
+      paddingBottom: tileGap,
     },
     themeGrid: {
-    paddingVertical: 22,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: 24,
+      paddingHorizontal: padding.horizontal,
+      paddingTop: 6, // room for the selection ring around the first row
+      flexDirection: "row",
+      flexWrap: "wrap",
+      columnGap: tileGap,
+      rowGap: tileGap,
     },
-    themeTile: {
-    width: tileWidth - 5,
-    borderRadius: TILE_RADIUS,
-    padding: isTablet ? 14 : 12,
-    paddingBottom: 14,
-    alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: isTablet ? 190 : 170,
+    tile: { width: tileWidth },
+    tileContent: {
+      flex: 1,
+      alignItems: "center",
+      gap: isTablet ? 14 : 12,
+      paddingVertical: isTablet ? 8 : 6,
     },
-    tileWithoutPriceRow: {
-    paddingBottom: 14 + contentLift * 2,
-    },
-    priceText: {
-    color: "white",
-    fontSize: 22,
-    fontWeight: "900",
-    textAlign: "center",
-    textShadowColor: "rgba(0,0,0,0.35)",
-    textShadowOffset: { width: 2, height: 3 },
-    textShadowRadius: 1,
-    },
+    tileTitle: { fontWeight: "900", textAlign: "center", alignSelf: "stretch" },
+    // Always there, empty on themes you own, so every tile's name and board line up across a row.
     priceRow: {
-    width: "100%",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 10,
+      height: isTablet ? 30 : 24,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
     },
-    buyButton: {
-    paddingVertical: isTablet ? 10 : 8,
-    paddingHorizontal: isTablet ? 24 : 18,
-    borderRadius: 24,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    },
-    buyButtonText: {
-    textAlign: "center",
-    },
-
+    priceText: { fontWeight: "900" },
+    comingSoon: { color: theme.primaryText, textAlign: "center", marginTop: padding.top },
   });
 
   const handleShopPageChange = (page: number) => {
@@ -186,7 +140,6 @@ function ShopContent() {
 
 
   const handleSwitchTheme = async (name: string) => {
-    const key = themeKey(name);
 
     const item = checkPrice(name)
     if (item.status === "locked") {
@@ -234,103 +187,57 @@ function ShopContent() {
   return (
     // The grid sizes its tiles from the screen width, so the page skips its standard width.
     <TabPage tab="shop" pinned={
-      <View style={localStyles.switcherContainer}>
-        <Pressable
-          style={[
-            localStyles.switcherButton,
-            { backgroundColor: shopPage === 0 ? theme.secondaryButton : theme.background, borderColor: shopPage === 0 ? theme.secondaryText : theme.primaryText },
-          ]}
-          onPress={() => handleShopPageChange(0)}
-        >
-          <Text
-            style={[styles.h5, 
-              localStyles.switcherText,
-              { color: shopPage === 0 ? theme.secondaryText : theme.titleText },
-            ]}
-          >
-            Board Themes
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[
-            localStyles.switcherButton,
-            { backgroundColor: shopPage === 1 ? theme.secondaryButton : theme.background, borderColor: shopPage === 1 ? theme.secondaryText : theme.primaryText },
-          ]}
-          onPress={() => handleShopPageChange(1)}
-        >
-          <Text
-            style={[styles.h5, 
-              localStyles.switcherText,
-              { color: shopPage === 1 ? theme.secondaryText : theme.titleText },
-            ]}
-          >
-            Piece Themes
-          </Text>
-        </Pressable>
+      <View style={localStyles.switcher}>
+        <SegmentedToggle options={SHOP_PAGES} value={shopPage} onChange={handleShopPageChange} color={SHOP_PURPLE} />
       </View>
-    } fullBleed scrollRef={scrollViewRef} contentStyle={localStyles.scrollContent}>
-      {shopPage == 0 ? (
+    } fullBleed scrollRef={scrollViewRef}>
+      {shopPage === 0 ? (
         <View style={localStyles.themeGrid}>
-          {[...Object.values(Themes), ...Object.values(ArtThemes)].map((t, index) => {
+          {[...Object.values(Themes), ...Object.values(ArtThemes)].map((t) => {
             const isSelected = selectedThemeName === t.name;
             const isArtTheme = Object.prototype.hasOwnProperty.call(ArtThemes, t.name);
             const artThemeBackground = themeBackground(t.name);
-            const val = checkPrice(t.name); 
+            const val = checkPrice(t.name);
             const isLocked = val.status !== "unlocked";
-            // An affordable theme shows its price as a buy button instead of a lock
             const canBuy = val.status === "locked" && currency >= (val.price ?? Infinity);
-            // The pill is filled with the card's own colour, so its outline follows that colour's brightness
-            const pillOutline =
-              glassColorSchemeFor(t.secondaryButton, t) === "dark"
-                ? "rgba(255,255,255,0.9)"
-                : "rgba(0,0,0,0.65)";
+            const title = camelToTitle(t.name);
 
             return (
-              <TouchableOpacity
-                key={index}
-                style={[localStyles.themeTile,
-                { backgroundColor: t.secondaryButton, alignItems: 'center', justifyContent: 'center' },
-                (!isLocked || canBuy) && localStyles.tileWithoutPriceRow]}
-                onPress={(() => handleSwitchTheme(t.name))}
-              >
-                {isArtTheme && artThemeBackground && (
-                  <ImageBackground source={artThemeBackground} style={{...localStyles.artTileBackground, opacity: 0.3}} imageStyle={{ borderRadius: 12 }} />
-                )}
-                <Text style={[styles.h4, localStyles.themeTitle, { color: t.secondaryText }]}>
-                {camelToTitle(t.name)}
-                </Text>
-                {/* CheckerPreview shows the chessboard color scheme */}
-                <CheckerPreview lightColor={t.player1Square} darkColor={t.player2Square} />
-                {isLocked && !canBuy && (
-                  <View style={localStyles.priceRow}>
-                    <Text style={localStyles.priceText}>
-                      {val.status === "locked" ? val.price : "Coming Soon"}
+              <View key={t.name} style={localStyles.tile}>
+                <ChunkyButton color={t.secondaryButton} textColor={t.secondaryText} radius={TILE_RADIUS}
+                  accessibilityLabel={!isLocked ? title : val.status === "locked" ? `${title}, ${val.price} blitz` : `${title}, coming soon`}
+                  accessibilityHint={!isLocked ? "Puts this theme on" : canBuy ? "Buys this theme" : undefined}
+                  onPress={() => handleSwitchTheme(t.name)}>
+                  {isArtTheme && artThemeBackground && (
+                    <ImageBackground source={artThemeBackground} style={[StyleSheet.absoluteFill, { opacity: 0.3 }]}
+                      imageStyle={{ borderRadius: TILE_RADIUS }} />
+                  )}
+                  <View style={localStyles.tileContent}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+                      style={[styles.h4, localStyles.tileTitle, { color: t.secondaryText }]}>
+                      {title}
                     </Text>
+                    <CheckerPreview lightColor={t.player1Square} darkColor={t.player2Square} size={previewSize} />
+                    <View style={localStyles.priceRow}>
+                      {isLocked && (
+                        <>
+                          {/* The bolt when you can afford it, the lock when you can't yet. */}
+                          <HomeIcon name={canBuy ? "bolt" : "lock"} size={priceIcon} color={t.secondaryText} />
+                          <Text style={[styles.b, localStyles.priceText, { color: t.secondaryText }]}>
+                            {val.status === "locked" ? val.price : "Soon"}
+                          </Text>
+                        </>
+                      )}
+                    </View>
                   </View>
-                )}
-                {isLocked && (
-                  <View style={localStyles.lockedOverlay}>
-                    {canBuy ? (
-                      <TouchableOpacity
-                        style={[localStyles.buyButton, { backgroundColor: t.secondaryButton, borderColor: pillOutline }]}
-                        onPress={() => handleSwitchTheme(t.name)}
-                      >
-                        <Text style={[styles.h4, localStyles.buyButtonText, { color: t.secondaryText }]}>
-                          {val.price}
-                        </Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <Ionicons name="lock-closed" size={isTablet ? 48 : 40} color="rgba(255,255,255,0.92)" />
-                    )}
-                  </View>
-                )}
+                </ChunkyButton>
                 {isSelected && <SelectionRing color={t.secondaryButton} cardRadius={TILE_RADIUS} />}
-              </TouchableOpacity>
+              </View>
             );
           })}
         </View>
       ) : (
-        <Text style={[styles.h3, { color: theme.primaryText, textAlign: 'center', marginTop: 50 }]}>
+        <Text style={[styles.h4, localStyles.comingSoon]}>
           Chess piece themes coming soon!
         </Text>
       )}

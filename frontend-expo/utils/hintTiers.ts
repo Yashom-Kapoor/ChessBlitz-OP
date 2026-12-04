@@ -46,8 +46,3 @@ export function revealedHints(state: HintState): string[] {
 export function isExhausted(state: HintState): boolean {
     return state.tiers !== null && state.revealed >= state.tiers.length;
 }
-
-/** Text for the Hint button in the puzzle bar. */
-export function hintButtonLabel(state: HintState): string {
-    return isExhausted(state) ? 'No more' : 'Hint';
-}

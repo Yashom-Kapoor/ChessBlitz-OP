@@ -75,3 +75,5 @@ export const fakeBoard: {
 };
 
 export const puzzleBar: { props: any } = { props: null };
+/** The latest props the solved prompt got: `visible`, `onRestart`, `onExit`. */
+export const solvedPrompt: { props: any } = { props: null };

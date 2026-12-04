@@ -1,73 +1,59 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fetchRandomPuzzleSet } from '@/api/RandomPuzzleSet';
-import { claimBoardReward } from '@/api/BoardReward';
+import { advanceRatedBoard, BoardPrize, claimBoardReward, openRatedBoard, RatedBoard } from '@/api/BoardReward';
 import { useUnlockedThemes } from '@/hooks/useUnlockedThemes';
+import { waitForPendingCompletion } from '@/utils/pendingCompletion';
 
-/** The Rated Puzzles board: nine puzzles mixed across the player's unlocked themes. */
-export type PuzzleBoard = {
-  id: string;
-  status: 'loading' | 'ready' | 'error';
-  /** The unlocked themes this board was drawn from. New unlocks apply from the next board. */
-  themes: readonly string[];
-  puzzleIds: string[];
-  completedIds: string[];
-  excludedIds: string[];
-  /** Set once the reward for finishing this board has been paid; the next board is then drawn. */
-  claimed?: boolean;
+export type PuzzleBoard = RatedBoard & {
+  status: 'ready' | 'loading' | 'error';
   error?: string;
+  claimed?: boolean;
 };
+
 type BoardContext = {
   board: PuzzleBoard | null;
   ensure: () => void;
   retry: () => void;
-  /**
-   * Pays the reward for a finished board, then draws the next one. Rejects if the reward fails.
-   * A guest earns no blitz, so for them this only draws the next board.
-   */
-  claim: () => Promise<void>;
+  claim: () => Promise<BoardPrize | undefined>;
+  advance: (theme?: string) => Promise<void>;
+  confirmCompletion: (saved: RatedBoard) => void;
   complete: (boardId: string, puzzleId: string) => boolean;
+  undoCompletion: (boardId: string, puzzleId: string) => void;
 };
+
 const PuzzleBoardContext = createContext<BoardContext | null>(null);
-let nextBoardId = 0;
-
-const BOARD_SIZE = 9;
 export const boardStorageKey = (userId: string) => `ratedBoard:v1:${userId}`;
+const loading: PuzzleBoard = {
+  status: 'loading', id: '', themes: [], pieceThemes: [], puzzleIds: [], completedIds: [], useDraw: false,
+  prize: null, boostsRemaining: 0, focusRequired: false,
+};
 
-const isStringArray = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every(item => typeof item === 'string');
-
-/** Reads a saved board back, or null if it is missing or doesn't look like a board. */
-function parseSavedBoard(raw: string | null): PuzzleBoard | null {
-  if (!raw) return null;
+async function readLegacyBoard(key: string) {
+  const raw = await AsyncStorage.getItem(key);
+  if (!raw) return;
   try {
     const saved = JSON.parse(raw);
-    if (typeof saved?.id !== 'string' || !isStringArray(saved.puzzleIds) || saved.puzzleIds.length !== BOARD_SIZE ||
-      !isStringArray(saved.completedIds) || !saved.completedIds.every((id: string) => saved.puzzleIds.includes(id)) ||
-      !isStringArray(saved.themes) || !isStringArray(saved.excludedIds)) return null;
-    // Already paid out (the app closed before the next board arrived): draw a fresh board instead.
-    if (saved.claimed === true) return null;
-    return {
-      id: saved.id, status: 'ready', themes: saved.themes, puzzleIds: saved.puzzleIds,
-      completedIds: saved.completedIds, excludedIds: saved.excludedIds,
-    };
+    const ids = saved?.puzzleIds;
+    const timestamp = typeof saved?.id === 'string' && /^(\d{13})-\d+$/.exec(saved.id);
+    if (!timestamp || saved.claimed || !Array.isArray(ids) || ids.length !== 9 || new Set(ids).size !== 9 ||
+      !ids.every(id => typeof id === 'string' && id.length > 0 && id.length <= 100) ||
+      !Array.isArray(saved.completedIds) || saved.completedIds.length > 9 ||
+      !saved.completedIds.every((id: unknown) => ids.includes(id))) return;
+    return { puzzleIds: ids, completedIds: saved.completedIds, startedAt: new Date(Number(timestamp[1])).toISOString() };
   } catch {
-    return null;
+    return;
   }
 }
 
-// A ready board is saved on this device per account, so checkmarks survive an app restart.
-// The root keys this provider by account, so switching accounts remounts it and reads that account's board.
 export function PuzzleBoardProvider({ userId = null, isGuest = false, children }: {
   userId?: string | null;
-  /** Playing without an account: a finished board pays nothing. */
+  /** Playing without an account: a finished board pays nothing and draws the next one locally. */
   isGuest?: boolean;
   children: React.ReactNode;
 }) {
   const unlockedThemes = useUnlockedThemes();
   const unlocked = useRef(unlockedThemes);
   unlocked.current = unlockedThemes;
-  const storageKey = userId ? boardStorageKey(userId) : null;
   const [board, setBoard] = useState<PuzzleBoard | null>(null);
   const current = useRef(board);
   const mounted = useRef(true);
@@ -76,65 +62,100 @@ export function PuzzleBoardProvider({ userId = null, isGuest = false, children }
     return () => { mounted.current = false; };
   }, []);
   const publish = useCallback((next: PuzzleBoard) => {
+    if (!mounted.current) return;
     current.current = next;
     setBoard(next);
-    if (storageKey && next.status === 'ready') {
-      const { id, themes, puzzleIds, completedIds, excludedIds, claimed } = next;
-      AsyncStorage.setItem(storageKey, JSON.stringify({ id, themes, puzzleIds, completedIds, excludedIds, claimed }))
-        .catch(error => console.warn('Could not save the puzzle board:', error));
-    }
-  }, [storageKey]);
-  // One read per mount. Screens call ensure() from their own effects, which run before ours, so both share this.
-  const hydration = useRef<Promise<void> | null>(null);
-  const hydrate = useCallback(() => {
-    if (!hydration.current) {
-      const read = storageKey ? AsyncStorage.getItem(storageKey).then(parseSavedBoard, () => null) : Promise.resolve(null);
-      hydration.current = read.then(saved => {
-        if (saved && mounted.current && !current.current) publish(saved);
-      });
-    }
-    return hydration.current;
-  }, [storageKey, publish]);
-  useEffect(() => { void hydrate(); }, [hydrate]);
-  const load = useCallback((themes: readonly string[], excludedIds: string[] = []) => {
-    if (!mounted.current) return;
-    const pending: PuzzleBoard = {
-      id: `${Date.now()}-${++nextBoardId}`, status: 'loading', themes, puzzleIds: [], completedIds: [], excludedIds,
-    };
-    publish(pending);
-    void fetchRandomPuzzleSet(themes, excludedIds).then(puzzleIds => {
-      if (mounted.current && current.current === pending) publish({ ...pending, status: 'ready', puzzleIds });
-    }).catch(error => {
-      if (mounted.current && current.current === pending) {
-        publish({ ...pending, status: 'error', error: error instanceof Error ? error.message : 'Could not load puzzles. Please try again.' });
-      }
-    });
+  }, []);
+
+  const savedIds = useRef<string[]>([]);
+  const showBoard = useCallback((active: RatedBoard) => {
+    savedIds.current = active.completedIds;
+    publish({ ...active, status: 'ready', claimed: !!active.prize });
   }, [publish]);
+
+  const load = useCallback(async () => {
+    if (!mounted.current || current.current?.status === 'loading') return;
+    publish(loading);
+    const key = userId ? boardStorageKey(userId) : null;
+    try {
+      const saved = key ? await readLegacyBoard(key) : undefined;
+      const active = await openRatedBoard(saved, userId);
+      showBoard(active);
+      if (key && saved) await AsyncStorage.removeItem(key).catch(() => {});
+    } catch (error) {
+      publish({ ...loading, status: 'error', error: error instanceof Error ? error.message : 'Could not load puzzles. Try again.' });
+    }
+  }, [userId, publish, showBoard]);
+
   const ensure = useCallback(() => {
-    void hydrate().then(() => {
-      if (!current.current) load(unlocked.current);
-    });
-  }, [hydrate, load]);
-  const retry = useCallback(() => {
-    const failed = current.current;
-    if (failed?.status === 'error') load(failed.themes, failed.excludedIds);
+    if (!current.current) void load();
   }, [load]);
   const claiming = useRef(false);
   const claim = useCallback(async () => {
     const finished = current.current;
-    if (claiming.current || finished?.status !== 'ready' || finished.claimed ||
-      finished.completedIds.length !== BOARD_SIZE) return;
+    if (finished?.prize) return finished.prize;
+    if (claiming.current || finished?.status !== 'ready' || finished.claimed || finished.completedIds.length !== 9) return;
     claiming.current = true;
     try {
-      if (!isGuest) await claimBoardReward();
+      if (isGuest) {
+        // Loaded here so signed-in boards don't pull the random-set client.
+        const { fetchRandomPuzzleSet } = require('@/api/RandomPuzzleSet') as typeof import('@/api/RandomPuzzleSet');
+        const themes = finished.themes.length ? finished.themes : unlocked.current;
+        const drawn = await fetchRandomPuzzleSet(themes, finished.puzzleIds);
+        if (mounted.current && current.current?.id === finished.id) {
+          showBoard({
+            id: `${Date.now()}-guest`,
+            useDraw: false,
+            prize: null,
+            boostsRemaining: 0,
+            focusRequired: false,
+            themes: [...themes],
+            pieceThemes: drawn.map(puzzle => puzzle.theme),
+            puzzleIds: drawn.map(puzzle => puzzle.id),
+            completedIds: [],
+          });
+        }
+        return;
+      }
+      await waitForPendingCompletion();
+      const prize = await claimBoardReward(finished.id, userId);
+      if (mounted.current && current.current?.id === finished.id) {
+        if (finished.useDraw) {
+          // A wheel result stays on this board until the player continues.
+          const saved = await openRatedBoard(undefined, userId);
+          if (current.current?.id === finished.id) showBoard(saved);
+        } else {
+          await load();
+        }
+      }
+      return prize;
     } finally {
       claiming.current = false;
     }
-    // Paid: never pay this board again, even if the app closes before the next board arrives.
-    if (!mounted.current || current.current !== finished) return;
-    publish({ ...finished, claimed: true });
-    load(unlocked.current, finished.puzzleIds);
-  }, [isGuest, load, publish]);
+  }, [isGuest, load, showBoard, userId]);
+
+  const advancing = useRef(false);
+  const advance = useCallback(async (theme?: string) => {
+    const finished = current.current;
+    if (advancing.current || !finished?.prize) return;
+    advancing.current = true;
+    try {
+      const next = await advanceRatedBoard(finished.id, theme, userId);
+      if (current.current?.id === finished.id) showBoard(next);
+    } finally {
+      advancing.current = false;
+    }
+  }, [showBoard, userId]);
+
+  const confirmCompletion = useCallback((saved: RatedBoard) => {
+    const active = current.current;
+    if (active?.id !== saved.id || saved.completedIds.length < savedIds.current.length) return;
+    savedIds.current = saved.completedIds;
+    // Other solves may still be posting. Keep their optimistic checkmarks until they settle.
+    publish({ ...saved, status: 'ready', claimed: !!saved.prize,
+      completedIds: [...new Set([...saved.completedIds, ...active.completedIds])] });
+  }, [publish]);
+
   const complete = useCallback((boardId: string, puzzleId: string) => {
     const active = current.current;
     if (!mounted.current || active?.status !== 'ready' || active.id !== boardId ||
@@ -142,9 +163,15 @@ export function PuzzleBoardProvider({ userId = null, isGuest = false, children }
     publish({ ...active, completedIds: [...active.completedIds, puzzleId] });
     return true;
   }, [publish]);
-  const value = useMemo(() => ({ board, ensure, retry, claim, complete }), [board, ensure, retry, claim, complete]);
+  const undoCompletion = useCallback((boardId: string, puzzleId: string) => {
+    const active = current.current;
+    if (active?.id === boardId && !active.claimed && !savedIds.current.includes(puzzleId)) {
+      publish({ ...active, completedIds: active.completedIds.filter(id => id !== puzzleId) });
+    }
+  }, [publish]);
+  const value = useMemo(() => ({ board, ensure, retry: load, claim, advance, confirmCompletion, complete, undoCompletion }),
+    [board, ensure, load, claim, advance, confirmCompletion, complete, undoCompletion]);
   return <PuzzleBoardContext.Provider value={value}>{children}</PuzzleBoardContext.Provider>;
 }
 
-// Random practice puzzles (no board) also work outside the provider.
 export const usePuzzleBoard = () => useContext(PuzzleBoardContext);

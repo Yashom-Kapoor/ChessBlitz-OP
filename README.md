@@ -175,7 +175,8 @@ Base URL in development: `http://127.0.0.1:5050`
 | PUT | `/shop/<item>` | 🔒 | Buy an item |
 | GET/PATCH | `/teachers/<uid>` | 🔒 | Teacher profile |
 | POST/GET/DELETE | `/classrooms...` | 🔒 | Classroom management |
-| GET | `/leaderboards/<classroom>/<sort>` | 🔒 | Rankings |
+| GET | `/leaderboards/all/elo` | 🔒 | All players ranked by overall Elo |
+| GET | `/leaderboards/weekly` | 🔒 | Current classroom ranked by net Elo gained since Monday at 00:00 UTC |
 
 ⚠️ = **currently unauthenticated.** See [Known issues](#known-issues).
 

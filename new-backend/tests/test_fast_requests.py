@@ -102,6 +102,7 @@ class GuestRoutesTest(unittest.TestCase):
         ('get', '/shop/me', None),
         ('put', '/shop/board_theme_wood', None),
         ('patch', '/users/me/leaderboard-name', {'leaderboard_name': 'Guesty'}),
+        ('patch', '/users/me/lessons', {'lessons_completed': 1}),
         ('post', '/classrooms/join', {'join_code': 'ABC123'}),
     ]
 

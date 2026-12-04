@@ -1,7 +1,9 @@
 import { useTheme } from "@/context/ThemeContext";
 import GlassBlurView from "../GlassBlurView";
 import { useRouter } from "expo-router";
-import { Image, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import ChunkyButton from "@/components/ui/ChunkyButton";
+import HomeIcon from "@/components/home/HomeIcon";
 import GlobalStyle from "@/context/GlobalStyle";
 import { useIsTablet } from '@/hooks/useIsTablet';
 
@@ -11,15 +13,17 @@ interface LessonBubbleProps {
     description: string;
     offset: any;
     available: boolean;
+    slug?: string;
 }
 
-export default function LessonBubble({ id, name, description, offset, available }: LessonBubbleProps) {
+export default function LessonBubble({ id, name, description, offset, available, slug }: LessonBubbleProps) {
     const { theme } = useTheme();
     const isTablet = useIsTablet();
     const router = useRouter();
 
     const onPress = () => {
-        router.push(`/lessons/${id}`)
+        const path = slug || String(id);
+        router.push(`/lessons/${path}?isTablet=${isTablet}&lessonId=${id}`)
     }
 
     const styles = GlobalStyle(theme, isTablet);
@@ -41,16 +45,11 @@ export default function LessonBubble({ id, name, description, offset, available 
         },
         button: {
             flex: 1,
-            backgroundColor: theme.secondaryButton,
-            borderRadius: isTablet ? 30 : 20,
-            justifyContent: 'center',
-            alignItems: 'center',
         },
         play: {
-            width: '75%',
-            height: '75%',
-            tintColor: theme.secondaryText,
-            opacity: 0.5,
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
         },
     })
 
@@ -61,13 +60,12 @@ export default function LessonBubble({ id, name, description, offset, available 
                 <Text style={[styles.h2, { color: theme.primaryText, paddingBottom: 5, }]}>{name}</Text>
                 <Text style={[styles.h5, { color: theme.primaryText }]}>{description}</Text>
             </View>
-            <TouchableOpacity style={{...localStyles.button, opacity: available ? 1 : 0.3}} onPress={available ? onPress : (() => {})}>
-                {available ? (
-                    <Image resizeMode='contain' style={{...localStyles.play}} source={require('@/assets/images/play.png')}/>
-                ) : (
-                    <Image resizeMode='contain' style={{...localStyles.play}} source={require('@/assets/images/lock.png')}/>
-                )}
-            </TouchableOpacity>
+            <ChunkyButton style={localStyles.button} fill onPress={onPress} disabled={!available}
+                accessibilityLabel={available ? `Start ${name}` : `${name} is locked`}>
+                <View style={localStyles.play}>
+                    <HomeIcon name={available ? 'play' : 'lock'} size={isTablet ? 56 : 40} color={theme.onAccent} />
+                </View>
+            </ChunkyButton>
         </View>
     )
 }

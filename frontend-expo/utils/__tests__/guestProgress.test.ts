@@ -2,7 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   clearGuestData, defaultGuestProgress, GUEST_START_RATING, GUEST_START_THEME_RATING, guestProgressKey,
-  readGuestProgress, recordGuestResult, updateElo,
+  readGuestProgress, recordGuestLessons, recordGuestResult, updateElo,
 } from '../guestProgress';
 import { boardStorageKey } from '@/context/PuzzleBoardContext';
 
@@ -17,6 +17,19 @@ test('a new guest starts like a new account', async () => {
   expect(progress.puzzlesCompleted).toBe(0);
   expect(progress.themeRatings.fork).toBe(GUEST_START_THEME_RATING);
   expect(Object.keys(progress.themeRatings)).toHaveLength(10);
+});
+
+test('lesson progress is saved, only goes up, and survives puzzle saves', async () => {
+  expect((await readGuestProgress('anon')).lessonsCompleted).toBe(0);
+  const [, afterPuzzle] = await Promise.all([
+    recordGuestLessons('anon', 3),
+    recordGuestResult('anon', { puzzleRating: 1000, completed: true }),
+  ]);
+  expect(afterPuzzle.puzzlesCompleted).toBe(1);
+  expect(await recordGuestLessons('anon', 1)).toBe(3);
+  const progress = await readGuestProgress('anon');
+  expect(progress.lessonsCompleted).toBe(3);
+  expect(progress.puzzlesCompleted).toBe(1);
 });
 
 test('uses the same Elo maths as the server', () => {
